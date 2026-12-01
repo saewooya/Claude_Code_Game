@@ -11,7 +11,8 @@ ctx.imageSmoothingEnabled = false;
 
 const CANVAS_WIDTH = canvas.width;
 const CANVAS_HEIGHT = canvas.height;
-const SPRITE_SCALE = 2;            // 도트 1칸 = 화면 2픽셀
+const SPRITE_SCALE = 1;            // 도트 1칸 = 화면 1픽셀 (고해상도 도트)
+const WALK_BOB = 2;                // 걷기 상하 흔들림(px)
 const TILE_SIZE = 32;              // 16x16 타일 매트릭스 x 2배
 
 // ===== 월드(맵) 설정 =====
@@ -43,133 +44,502 @@ const currentEra = ERAS[0];
 // ===================================================================
 //  픽셀 매트릭스 (각 글자 = 색상 코드, '.' = 투명)
 // ===================================================================
-// 플레이어: 머리가 큰 치비 스타일(24x36, 눈/머리결/후드티까지 세밀하게 표현). 색상 코드를 팔레트로 분리해 두어
-// 나중에 아바타(헤어/의상) 교체를 팔레트 교체만으로 구현할 수 있다.
-const PLAYER_MATRIX = [
-  ".......O...OO...O.......",
-  "......OHO.OHHO.OHO......",
-  "....OOHHOOOHHOOHHO.O....",
-  "...OHOOOOHhhHHhOO.OHO...",
-  "....OOOHHhhHHhhHHOOO....",
-  "....OHHHhhHHhhHHHHHO....",
-  "...OHHHHHHHHHHHHHHHHO...",
-  "...OHHHHHHHHHHHHHHHHO...",
-  "..OHHHHHHHHHDHHDHHDHDO..",
-  "..OHHHDHHDHHsDHsDHsHDO..",
-  ".ODHHHsDHsDHSsDSsDSHDDO.",
-  ".ODHHDSDDDsDSSDDDsSHDDO.",
-  ".ODDHsDSsSSsSSSSSDSHDDO.",
-  ".ODDHSSEESSSSSSEESSHDDO.",
-  ".ODDHSEWWESSSSEWWESHDDO.",
-  "OSODHSEEIESSSSEEIESHDOSO",
-  "OSODDSEIIESSSSEIIESDDOSO",
-  ".O.OsSSEESSSsSSEESSsO.O.",
-  "...OBBBSSSSSSSSSSBBBO...",
-  "....OSSSSSSMMSSSSSSO....",
-  ".....OOssssssssssOO.....",
-  ".......OOssssssOO.......",
-  "........OOssssOO........",
-  ".....OOOccSSSSccOOO.....",
-  "....OcCcCCCCCCCCcCcO....",
-  "....OcCcCCACCACCcCcO....",
-  "....OcCcCCACCACCcCcO....",
-  "....OcCcCccccccCcCcO....",
-  "....OcCcCcCCCCcCcCcO....",
-  "....OSSOccccccccOSSO....",
-  "....OSSOPPPPPPPPOSSO....",
-  ".....OOOPPPOOpppOOO.....",
-  ".......OPPPOOpppO.......",
-  "......OFFFFFFFFFFO......",
-  "......OffffffffffO......",
-  ".......OOOOOOOOOO.......",
+// 플레이어: 거친 머리와 흉터, 후드티 위에 전술 조끼를 입은 SD 병사 (41x76, 4프레임).
+// 팔은 몸통에 붙이고, 총은 별도 스프라이트로 조준 방향에 맞춰 회전시켜 그린다.
+const PLAYER_FRAME_MATRICES = [
+  // 프레임 0: 서 있기
+  [
+    ".............OhO....OO1hO....OO..........",
+    ".......O.....O1OO..Oh11hO..OOHHO.........",
+    "......O1OO..Oh11hO.Oh1hHOOOHhHHO.........",
+    ".......O11O.Oh1hHOOHhhHh1hHhhHO..........",
+    "......O11h1OOO1hhOhh1hhhhHh1HO...OOO.....",
+    ".......O1h1hh1h2h2hh1hhhhHDhHOOOOhHHO....",
+    ".......O111h11h2h2H11HhDHDDhOOHHHhHDO....",
+    ".......Oh11h11h212HD11HD2DhHH2HDHhDO.....",
+    ".OOOO.O.O11D2hH21221221D222H222HhHO......",
+    "O1111O1OhDD21h222221211DH22H222HHO.......",
+    ".O1hh1hhDDH22222222121hD12222H2HHO.......",
+    "..Oh1hDD22212222D2211h1D1222222HHOO......",
+    "..Oh1DD22D2122212212121D22222222DDHOOO...",
+    "...OOhD1h11DH2s2221s1122Hs222D22DHHDDHOO.",
+    ".....OhhhD11HDs22213s2211s222s22DHDDDHDDO",
+    "....OhhDDD1HDsS222s33211s3s22sh2DHDDHDOO.",
+    "....OhDDH21DhSSD22S33s2ss3ss23r22HDDOO...",
+    "....ODDhh21HsS2h2sS33sHs333323r222DHO....",
+    "...ODDhHh11HSS222sS333H33333s3sD2DDHDO...",
+    "...OhhhHD1HDDDD2sSS333s33DDDDDDD2DDHDO...",
+    "...OhhHHD1DDDDD2DDDD3DDDDDDDDDDD22DD2O...",
+    "..OshHHh2sDDDDhDDDDD3DDDDDDDDDDr22DD2sO..",
+    "..OshHHh2SWWIE27DDDDSDDDDEE7WWWs22HDDsO..",
+    "..OshHHhsSSWIEEIWWW333WWIEEIWW3sr2D22sO..",
+    "..OsHHhsSSsSIIIIW3s33ss3IIIIWsssr2DDDsO..",
+    "..OsHHhSSSS4444444333s34444444ssr2DDDsO..",
+    "..OsDhhSSSSSSS3S33333s33333ssssssr2DDsO..",
+    "..OsshHSSSSSSSS333333s43sssssssssr2DssO..",
+    "..OssHHSSSSS3S3333333s4ssssssssssrDDssO..",
+    "..OsssOSSSSSS33333333s4333sssssssrOsssO..",
+    "...OOOOSSSSS3S3333333s43sssssssssr5OOO...",
+    ".......OSSS3333333333s4ssssssssssOO......",
+    ".......OSS333333333n3snssssssssssO.......",
+    "........O33333666336444sss66sss4O........",
+    ".........O3633366666666s6ssssssO.........",
+    "..........O33333336ss6ssss6sssO..........",
+    "...........O633MMMMMMMMMMMsssO...........",
+    ".........OOOOOM33sssssssssMOOOOO.........",
+    ".......OOMMMMMMM444444444CcCccccOO.......",
+    ".....OOMMMMMMMMM444444444CCCccccccOO.....",
+    "....OMMMMMMMMMMMsssss4444CCcCcccccccO....",
+    "...OMMMMMMMMMCMMssss4s444ccccccccceeeO...",
+    "..OMMMMMMMMMMMCCssssss444cccccccceceeeO..",
+    "..OMMMMMMMMMMCMMsssss4444cccccccceeeeeO..",
+    "..OMMMMMMMMMMCMCsssssss44ccccccceeeeeeO..",
+    "...OMMMMMMMMMMMMCACCCCCAcccccceeeeceeO...",
+    "....OMMMMeMMMMMMMACCCCCAcccecceeceeeO....",
+    "....OMgMMeMMMMMMeACCeCCAcCceccecceeeO....",
+    "....OMggeMMMMMCeeACeeCCAccceccecceeeO....",
+    "....OMggeggcMVVeVAvevGgAguwewCeccceeCO...",
+    "...OCMMMeCccMVwewAwewvwAwuwewCeCceeeCO...",
+    "...OMMMMCcccMVVVvAvvvvvAuuuwwCCCcceeeO...",
+    "...OMMMCCccCMuuuuauuuuwauuuwwCCCccceeO...",
+    "...OMcccCccCMqaawvqaawuqaawuwcCccceeeO...",
+    "...OMMMCCccMMqqqwVqqqwuqqqwwwcCCcceeeO...",
+    "...OMMMCCccMMqqqwvqqqwuqqqwwweCCcceeeO...",
+    "...OMMMCCccMMqqqwvqqqwuqqqwwweCCccceeO...",
+    "...OCCCCCCCMMqqqwVqqqwuqqqwwwcCCCCCCCO...",
+    "....OCCCCCcMMqqqwvqqqwuqqqwuwceCCCCCO....",
+    ".....OCCCOccMCCCCCCCCcccccccceeOCCCO.....",
+    "......OOOOKKKKKKKKKaaaKKKKKKKKKOOOO......",
+    ".........OKKKKKKKKKKKKKKKKKKKKKO.........",
+    "..........OOzzzzpppQOOpPPpppQOO..........",
+    "...........OqqaqpppQOOPPPpppQO...........",
+    "...........OqqqqkkpQOOpPkkkpQO...........",
+    "...........OqqqqkkkQOOPkkkkkQO...........",
+    "...........OqqqqKKKQOOPKKKKKQO...........",
+    "...........OqqqqKKKQOOpKKKKKQOO..........",
+    "...........OTBBBtbbbOBTBBtbbbbbO.........",
+    "...........OTTBBtbbbOTBBBtBbbbbO.........",
+    "...........OBBBBtBbbOTBBBtBbbbbO.........",
+    "...........OBBBBbbbbOBBBBbbbbbZO.........",
+    "...........OTBBbbbbbOBBBbbbbbbZO.........",
+    "...........OBBBbbbbbOBBBBbbbbZZO.........",
+    "...........OZZZZZZZZOZZZZZZZZZZO.........",
+    "............OOOOOOOO.OOOOOOOOOO..........",
+  ],
+  // 프레임 1: 걷기 A
+  [
+    ".............O1O....OO1hO....OO..........",
+    ".......O.....O1OO..OH1hhO..OOHHO.........",
+    "......O1OO..Oh11hO.Oh1hhOOOhhhHO.........",
+    ".......O1hO.Oh11hOOhhhHh1hhhHHO..........",
+    "......O1hh1OOO1hhOhHhhhhhhhhHO...OOO.....",
+    ".......Ohh1hh11hh2hh1hHhhHDhHOOOOhHHO....",
+    ".......Oh11h111H12H11HHDhDDhOOhDHHHHO....",
+    ".......Oh11h121112hD11hD2DDH22HHHhDO.....",
+    ".OOOO.O.O11D2121112D121D22DH222HhHO......",
+    "O11hhOhOhDD21hD1hh2D211DH22D222HHO.......",
+    ".O111111DDh21HD2hD2221hD122D222HhO.......",
+    "..Ohh1DD1hDDDD12DH22111D122D222HHOO......",
+    "..Oh1DDDDD21Dh112222121Dh1222222DHHOOO...",
+    "...OOhD1hhDDH2sD222s11212s2D2D22DHHDDHOO.",
+    ".....Oh1hDD12DS22h2ss22113222s22DHHDDD2DO",
+    "....OhhDDD22DsS22hsSs211s3s22sH2DHHDDDOO.",
+    "....OHDDh21DHsSD22s33s2ss3ss23r22H2DOO...",
+    "....ODDH22DHsS2hDsS33323333s13r2222DO....",
+    "...ODDh22DDHSS22DS3S33233333s3sD2DDHDO...",
+    "...Ohhh2DDHDDDD2sSSS33s33DDDDDDD22DHDO...",
+    "...OhhHhD2DDDDD2DDDD3DDDDDDDDDDD2DDD2O...",
+    "..OshhHh2sDDDD2DDDDD3DDDDDDDDDDr22HD2sO..",
+    "..Os1HHh2sWWIE27DDDD3DDDDEE7WWWs22D22sO..",
+    "..OshHhhsSSWIEEIWWW333WWIEEIWWssr2D2DsO..",
+    "..OsHHhssSsSIIIIW3s33ss3IIIIWsssr2DDDsO..",
+    "..OsHHhSSSS4444444333s34444444ssr2D2DsO..",
+    "..OsHHHSSSSSSSS333333s333333sssssr2DDsO..",
+    "..OsshhSSSSSSSS333333s433s3ssssssr2DssO..",
+    "..OssHHSSSSS3SS333333s43sssssssssr2DssO..",
+    "..OsssOSSSSS333333333s433ssssssssrOsssO..",
+    "...OOOOSSSSS333333333s43sssssssssr5OOO...",
+    ".......OSSS3333333333s4ssssssssssOO......",
+    ".......OSS333333333n3snssssssssssO.......",
+    "........OS3333333334466s6sssss6sO........",
+    ".........O3363363666666666sss6sO.........",
+    "..........O33336636ssssssssss4O..........",
+    "...........O333MMMMMMMMMMMs66O...........",
+    ".........OOOOOM3ssssssssssMOOOOO.........",
+    ".......OOMMMMMMM444444444CcCCcccOO.......",
+    ".....OOMMMMMMMMM444444444CCcccccccOO.....",
+    "....OMMMMMMMMMMMssssss444CCCccccccccO....",
+    "...OMMMMMMMMMMMMssss4s444ccccccccceeeO...",
+    "..OMMMMMMMMMMMCCssssss444cccccccceeeeeO..",
+    "..OMMMMMMMMMMMMMssssss444cccccceeeeeeeO..",
+    "..OMMMMeMMMMMMMCsssssss44ccccccceeeeeeO..",
+    "...OMMMeeMMMMMMCCACCCCCAccccccccceeeeO...",
+    "....OMMeeMMMMMCMMACCCCCAcccceceeceeeO....",
+    "....OMgeeeMMMMeCCACCCeCAccecceeeeeeeO....",
+    "....OMeggeMMMMeCCACCCeCACcecceeecceeO....",
+    "....OMgggegcMVeVvAvvveeAgueuweeecceeCO...",
+    "...OCMMMCCccMVwVwAwvwveAwueuwCeeceeeCO...",
+    "...OMMMMCcccMVVVVAvvvveAuuuwwCMCcceeeO...",
+    "...OMMMCCccCMuuuuauuuuwauuuwwCCCcceeeO...",
+    "...OMcccCccCMqaawvqaawuqaawuweCcccceeO...",
+    "...OMMMCCccMMqqqwVqqqwuqqqwwweCCcceeeO...",
+    "...OMMMCCccMCqqqwvqqqwuqqqwwwcCCcceeeO...",
+    "...OMMMCCccMcqqqwVqqqwuqqqwuwcCCcceeeO...",
+    "...OCCCCCCCMMqqqwvqqqwuqqqwwweCCCCCCCO...",
+    "....OCCCCCMMMqqqwVqqqwuqqqwwwecCCCCCO....",
+    ".....OCCCOMMMCMCCCCCCccccccceeeOCCCO.....",
+    "......OOOOKKKKKKKKKaaaKKKKKKKKKOOOO......",
+    ".........OKKKKKKKKKKKKKKKKKKKKKO.........",
+    "..........OOzzzzpppQOOpkkkkkQOO..........",
+    "...........OqqaqpppQOOPKKKKKQOO..........",
+    "...........OqqqqkkpQOTBBBtBbbbbO.........",
+    "...........OqqqqkkkQOTBBBtbbbbbO.........",
+    "...........OqqqqKKKQOTBBBtbbbbbO.........",
+    "...........OqqqqKKKQOBBBbbbbbbZO.........",
+    "...........OTBBBtbbbOBBBBbbbbbZO.........",
+    "...........OTTBBtbbbOBBBBBbbbbZO.........",
+    "...........OBBBBtBbbOZZZZZZZZZZO.........",
+    "...........OBBBBbbbbOOOOOOOOOOO..........",
+    "...........OTBBbbbbbO....................",
+    "...........OBBBbbbbbO....................",
+    "...........OZZZZZZZZO....................",
+    "............OOOOOOOO.....................",
+  ],
+  // 프레임 2: 걷기 중간
+  [
+    ".............OhO....OO1hO....OO..........",
+    ".......O.....O1OO..Oh11hO..OOhHO.........",
+    "......O1OO..Oh11hO.OhhhHOOOhhHHO.........",
+    ".......O1hO.Oh1hhOOHh1HHhhHhhHO..........",
+    "......O11h1OOO1hhOhH11HhhHhhHO...OOO.....",
+    ".......Oh11hh11h12hh1hHhhHhhHOOOOHHHO....",
+    ".......Ohh1h122Hh2h11HHD1HhhOOhDHhHDO....",
+    ".......Oh12h12hh12hh2HhD2HhHH2hDHhDO.....",
+    ".OOOO.O.O22D21hhhh2222hD222H222DHHO......",
+    "O111hO1O2DD21h22222221hD222D222HhO.......",
+    ".O1h11h2DDh22222222221DD22222H2HHO.......",
+    "..Ohh2DD22222212D2221D1D1222222HHOO......",
+    "..Oh2DD22D21D2112222121D1H222222DHHOOO...",
+    "...OOhD222DDhhs2222s11211s222D22DHHDDHOO.",
+    ".....OhhhDD1HDs2222ss2211s222s22HHHDHD2DO",
+    "....OH1DDD2hDsS2h2s3s211s3s22sH2HHDDHDOO.",
+    "....OhDD221DhSSD22s33s2s33ss2sr22HDDOO...",
+    "....ODD2H2DhsSHH2sS33sh3333323r2222DO....",
+    "...ODD2HhDDhSSHD2SS333h33333s33D2DDDDO...",
+    "...OH2hHDDHDDDD2sSSSS3s33DDDDDDD2DDDDO...",
+    "...O22HHD2DDDDD2DDDD3DDDDDDDDDDD2DDD2O...",
+    "..OshhHh2sDDDDhDDDDD3DDDDDDDDDDr22DDDsO..",
+    "..OshhHh2sWWIE27DDDDSDDDDEE7WWWs22DDDsO..",
+    "..OshHHhsSSWIEEIWWW333WWIEEIWWssr2D2DsO..",
+    "..OsHHhsSSsSIIIIW3s33ss3IIIIWsssr2D2DsO..",
+    "..OsHHhSSSS4444444333s34444444ssr2D2DsO..",
+    "..OsDhhSSSSSSS3S33333s33333ssssssr2DDsO..",
+    "..OsshHSSSSSSS3333333s4333s3sssssrDDssO..",
+    "..OsshHSSSSS3S3333333s433ssssssssrDDssO..",
+    "..OsssOSSSS3333333333s43sssssssssr5sssO..",
+    "...OOOOSSSSSS33333333s43sssssssssr5OOO...",
+    ".......OSSS3333333333s4ssssssssssOO......",
+    ".......OSS333333333nssnsssssssss4O.......",
+    "........OS3336333334644ssss6sss4O........",
+    ".........O3333366636s6666s6sss4O.........",
+    "..........O33663333s6sss66sss4O..........",
+    "...........O333MMMMMMMMMMMss4O...........",
+    ".........OOOOOM3ssssssssssMOOOOO.........",
+    ".......OOMMMMMMM444444444CccccccOO.......",
+    ".....OOMMMMMMMMM444444444CCcCcccccOO.....",
+    "....OMMMMMMMMMMMsssss4444CCcCcccccceO....",
+    "...OMMMMMMMMMMMMssss4s444ccccccceeeeeO...",
+    "..OMMMMMMMMMMMMCsssssss44cccccceceeeeeO..",
+    "..OMMMMMMMMMMMMCssssss444ccccccccceeeeO..",
+    "..OMMMMMMMMMMMCCssssss444ccccccceeeeeeO..",
+    "...OMMMeMMMMMMMCCACCCCCAcccccccecceeeO...",
+    "....OMeeMMeMMeCMCACCCCCAcccccceceeeeO....",
+    "....OMeMMMeMeeCCCACCeeCAeccccceecceeO....",
+    "....OeeggMeMeMCMCACeeeCAecccccceceeeO....",
+    "....OMggggecMVVVvAeeeegAeuuuwCCecceeCO...",
+    "...OCMMMCCecMVwVwAwveewAeewwwCCceceeCO...",
+    "...OMMMMCcccMVVVVAvvveuAuuuuuCMCccceeO...",
+    "...OMMMCCccCMuuuuauuuuwauuuwwCCCcceeeO...",
+    "...OMcccCccCcqaawvqaawuqaawwwcCccceeeO...",
+    "...OMMMCCccMcqqqwvqqqwvqqqwwweCCcceeeO...",
+    "...OMMMCCccMMqqqwvqqqwuqqqwwwcMCcceeeO...",
+    "...OMMMCCccMMqqqwvqqqwvqqqwwweCCcceeeO...",
+    "...OCCCCCCCMMqqqwvqqqwuqqqwwwcCCCCCCCO...",
+    "....OCCCCCMMMqqqwvqqqwuqqqwwweeCCCCCO....",
+    ".....OCCCOMMMMCCCcCCCccccccceeeOCCCO.....",
+    "......OOOOKKKKKKKKKaaaKKKKKKKKKOOOO......",
+    ".........OKKKKKKKKKKKKKKKKKKKKKO.........",
+    "..........OOzzzzpppQOOPPPpppQOO..........",
+    "...........OqqaqkkpQOOpPkkkpQO...........",
+    "...........OqqqqkkkQOOPkkkkkQO...........",
+    "...........OqqqqKKKQOOpKKKKKQO...........",
+    "...........OqqqqKKKQOOPKKKKKQOO..........",
+    "...........OTBBBtbbbOBBBBtBBbbbO.........",
+    "...........OTBBBtbbbOTBBBtBbbbbO.........",
+    "...........OTTBBtBbbOBTBBtBbbbbO.........",
+    "...........OBBBBbbbbOBBBBBbbbZZO.........",
+    "...........OBBBBbbbbOBBBBbbbbbZO.........",
+    "...........OBBBBBbbbOBBBBbbbbZbO.........",
+    "...........OZZZZZZZZOZZZZZZZZZZO.........",
+    "............OOOOOOOO.OOOOOOOOOO..........",
+  ],
+  // 프레임 3: 걷기 B
+  [
+    ".............O1O....OO1hO....OO..........",
+    ".......O.....O1OO..OH1hhO..OOHHO.........",
+    "......O1OO..Oh11hO.Oh1hhOOOhhhHO.........",
+    ".......O1hO.Oh11hOOhhhHh1hhhHHO..........",
+    "......O1hh1OOO1hhOhHhhhhhhhhHO...OOO.....",
+    ".......Ohh1hh11hh2hh1hHhhHDhHOOOOhHHO....",
+    ".......Oh11h111H12H11HHDhDDhOOhDHHHHO....",
+    ".......Oh11h121112hD11hD2DDH22HHHhDO.....",
+    ".OOOO.O.O11D2121112D121D22DH222HhHO......",
+    "O11hhOhOhDD21hD1hh2D211DH22D222HHO.......",
+    ".O111111DDh21HD2hD2221hD122D222HhO.......",
+    "..Ohh1DD1hDDDD12DH22111D122D222HHOO......",
+    "..Oh1DDDDD21Dh112222121Dh1222222DHHOOO...",
+    "...OOhD1hhDDH2sD222s11212s2D2D22DHHDDHOO.",
+    ".....Oh1hDD12DS22h2ss22113222s22DHHDDD2DO",
+    "....OhhDDD22DsS22hsSs211s3s22sH2DHHDDDOO.",
+    "....OHDDh21DHsSD22s33s2ss3ss23r22H2DOO...",
+    "....ODDH22DHsS2hDsS33323333s13r2222DO....",
+    "...ODDh22DDHSS22DS3S33233333s3sD2DDHDO...",
+    "...Ohhh2DDHDDDD2sSSS33s33DDDDDDD22DHDO...",
+    "...OhhHhD2DDDDD2DDDD3DDDDDDDDDDD2DDD2O...",
+    "..OshhHh2sDDDD2DDDDD3DDDDDDDDDDr22HD2sO..",
+    "..Os1HHh2sWWIE27DDDD3DDDDEE7WWWs22D22sO..",
+    "..OshHhhsSSWIEEIWWW333WWIEEIWWssr2D2DsO..",
+    "..OsHHhssSsSIIIIW3s33ss3IIIIWsssr2DDDsO..",
+    "..OsHHhSSSS4444444333s34444444ssr2D2DsO..",
+    "..OsHHHSSSSSSSS333333s333333sssssr2DDsO..",
+    "..OsshhSSSSSSSS333333s433s3ssssssr2DssO..",
+    "..OssHHSSSSS3SS333333s43sssssssssr2DssO..",
+    "..OsssOSSSSS333333333s433ssssssssrOsssO..",
+    "...OOOOSSSSS333333333s43sssssssssr5OOO...",
+    ".......OSSS3333333333s4ssssssssssOO......",
+    ".......OSS333333333n3snssssssssssO.......",
+    "........OS3333333334466s6sssss6sO........",
+    ".........O3363363666666666sss6sO.........",
+    "..........O33336636ssssssssss4O..........",
+    "...........O333MMMMMMMMMMMs66O...........",
+    ".........OOOOOM3ssssssssssMOOOOO.........",
+    ".......OOMMMMMMM444444444CcCCcccOO.......",
+    ".....OOMMMMMMMMM444444444CCcccccccOO.....",
+    "....OMMMMMMMMMMMssssss444CCCccccccccO....",
+    "...OMMMMMMMMMMMMssss4s444ccccccccceeeO...",
+    "..OMMMMMMMMMMMCCssssss444cccccccceeeeeO..",
+    "..OMMMMMMMMMMMMMssssss444cccccceeeeeeeO..",
+    "..OMMMMeMMMMMMMCsssssss44ccccccceeeeeeO..",
+    "...OMMMeeMMMMMMCCACCCCCAccccccccceeeeO...",
+    "....OMMeeMMMMMCMMACCCCCAcccceceeceeeO....",
+    "....OMgeeeMMMMeCCACCCeCAccecceeeeeeeO....",
+    "....OMeggeMMMMeCCACCCeCACcecceeecceeO....",
+    "....OMgggegcMVeVvAvvveeAgueuweeecceeCO...",
+    "...OCMMMCCccMVwVwAwvwveAwueuwCeeceeeCO...",
+    "...OMMMMCcccMVVVVAvvvveAuuuwwCMCcceeeO...",
+    "...OMMMCCccCMuuuuauuuuwauuuwwCCCcceeeO...",
+    "...OMcccCccCMqaawvqaawuqaawuweCcccceeO...",
+    "...OMMMCCccMMqqqwVqqqwuqqqwwweCCcceeeO...",
+    "...OMMMCCccMCqqqwvqqqwuqqqwwwcCCcceeeO...",
+    "...OMMMCCccMcqqqwVqqqwuqqqwuwcCCcceeeO...",
+    "...OCCCCCCCMMqqqwvqqqwuqqqwwweCCCCCCCO...",
+    "....OCCCCCMMMqqqwVqqqwuqqqwwwecCCCCCO....",
+    ".....OCCCOMMMCMCCCCCCccccccceeeOCCCO.....",
+    "......OOOOKKKKKKKKKaaaKKKKKKKKKOOOO......",
+    ".........OKKKKKKKKKKKKKKKKKKKKKO.........",
+    "..........OOzzzzkkkQOOPPPPppQOO..........",
+    "...........OqqaqKKKQOOPPPpppQO...........",
+    "...........OTTBBtbbbOOpPkkkQQO...........",
+    "...........OTBBBtBbbOOPkkkkkQO...........",
+    "...........OTTBBtbbbOOpKKKKKQO...........",
+    "...........OBBBBbbbbOOPKKKKKQOO..........",
+    "...........OBBBbBbbbOTBBBtBbbbbO.........",
+    "...........OBBBBbbbbOTBBBtbbbbbO.........",
+    "...........OZZZZZZZZOTBBBtbbbbbO.........",
+    "............OOOOOOOOOBBBbbbbbbZO.........",
+    "....................OBBBBbbbbbZO.........",
+    "....................OBBBBBbbbbZO.........",
+    "....................OZZZZZZZZZZO.........",
+    ".....................OOOOOOOOOO..........",
+  ],
 ];
+// 소총 (오른쪽을 향한 모습, 장갑 낀 두 손과 소매 포함)
+const RIFLE_MATRIX = [
+  "..............OOOOOOOO..............................",
+  ".............OGGGGGGGGO.............................",
+  ".............OXXXXXXXyO.............................",
+  ".............OXXXXXXXyO.............OOOOOOOOOOOOOOOO",
+  "..........OOOXXXXXXXXXXOOOOOOOOOOOOOGGGZGGGZGGGZGGGG",
+  "OOOOOOOOOOgggggggggggggggggggggggggggggZgggZgggZgggg",
+  "gggggggggggggggggggggMMMMMlllllllGGGXXXZXXXZXXXZXXXX",
+  "XXGGGGGGGGGGGGGGGGGXXCCCCCLLlLlLlGXGXXXZXXXZXXXZXXXX",
+  "XXGGGGGGGGGGXGGXGGXXXCCCCCLLLLLLLGXGXXXZXXXZXXXZXXXX",
+  "XXGGGMMMMMllllllGGGGGCCCCCLLLLLLLGGGZZZZZZZZZZZZZZZZ",
+  "XXGGGCCCCCLLlLlLXXXXXeeeeeLLLLLLLXXXZZZZZZZZZZZZZZZZ",
+  "XXXXXCCCCCLLLLLLgGGGXXXXXXLLLLLLLXXOOOOOOOOOOOOOOOOO",
+  "OOOOOCCCCCLLLLLLgGGGXOOOOOZZZZZZZXXO................",
+  "....OeeeeeZZZZZZgGGGXO....OOOOOOOOO.................",
+  ".....OOOOOOGXXOOgGGGXO..............................",
+  "..........OGXXOOgGGGXO..............................",
+  "...........OOO.OgGXXXO..............................",
+  "................OOOOO...............................",
+];
+const RIFLE_PALETTE = { O: '#0e1016', G: '#6a6e7a', g: '#8a8e9c', X: '#2a2c34', Z: '#14161c', y: '#7aa8d8', C: '#2b3550', M: '#3d4a6a', e: '#151b2a', L: '#1a1a20', l: '#555560' };
+const RIFLE_PIVOT_X = 12, RIFLE_PIVOT_Y = 11;   // 회전 중심(뒷손 위치)
+const RIFLE_MUZZLE_X = 52, RIFLE_MUZZLE_Y = 7;  // 총구 위치
 
 // 아바타 프리셋 (추후 유료 아바타 상점 아이템으로 확장 예정)
 const AVATAR_PRESETS = [
-  { name: '야근러 (기본)', palette: { O: '#1c1822', S: '#f2d2b0', s: '#d8b08c', H: '#1d1a24', h: '#4a4458', D: '#0f0d14', E: '#1a1420', W: '#ffffff', I: '#5a4aa0', B: '#f2d2b0', M: '#8a3a34', C: '#3a4258', c: '#2a3042', A: '#c9a24a', P: '#2a2a34', p: '#1e1e28', F: '#4a3a30', f: '#2a2018' } },
-  { name: '진홍 후드',   palette: { O: '#1c1822', S: '#f2d2b0', s: '#d8b08c', H: '#a8506f', h: '#d98aa8', D: '#6a2a44', E: '#1f1420', W: '#ffffff', I: '#b8405f', B: '#f2d2b0', M: '#8a3a34', C: '#8a2c3c', c: '#5e1c28', A: '#e8d8c0', P: '#2e2e3e', p: '#20202e', F: '#3a2a28', f: '#221614' } },
-  { name: '청록 로브',   palette: { O: '#1c1822', S: '#ecc9a4', s: '#d0a880', H: '#1f8a78', h: '#6ad0b8', D: '#0f4a40', E: '#142026', W: '#ffffff', I: '#2f8fb0', B: '#ecc9a4', M: '#8a3a34', C: '#24323a', c: '#18222a', A: '#d9a441', P: '#222a3a', p: '#181e2c', F: '#5a4a28', f: '#3a2e18' } },
-  { name: '은발 기사',   palette: { O: '#1c1822', S: '#f2d2b0', s: '#d8b08c', H: '#c8ccd8', h: '#f0f2f8', D: '#8a8ea0', E: '#1c1c28', W: '#ffffff', I: '#4a6ab0', B: '#f2d2b0', M: '#8a3a34', C: '#5a5e6e', c: '#3e4252', A: '#c9a24a', P: '#2a2e3a', p: '#1e222c', F: '#3a3440', f: '#221e28' } },
+  { name: '야근러 (기본)', palette: { 'O': '#10121a', 'N': '#2d3350', 'P': '#232838', 'p': '#181c28', 'Q': '#10131c', 'k': '#3a3e4a', 'K': '#14161c', 'z': '#4a4f38', 'q': '#3a3f2c', 'a': '#9a9aa2', 'T': '#7a6044', 'B': '#5a4630', 'b': '#3a2c1e', 'Z': '#14110e', 't': '#9a8060', 'G': '#8a8a90', 'g': '#6a6a72', 'A': '#c8c2b0', 'S': '#e8c19a', 's': '#c9946e', 3: '#f2d2b0', 4: '#a8745a', 5: '#b5645a', 6: '#8e6a52', 7: '#ffffff', 'r': '#b8584c', 'n': '#8a5a46', 'E': '#1a1418', 'W': '#e8e4dc', 'I': '#4a3828', 'H': '#241f2c', 'h': '#352f40', 'D': '#171320', 1: '#4a4458', 2: '#0e0b14', 'C': '#2b3550', 'c': '#1e2638', 'M': '#3d4a6a', 'e': '#151b2a', 'V': '#5c6648', 'v': '#4a5238', 'u': '#363c28', 'w': '#2a2f20' } },
+  { name: '황갈 · 올리브', palette: { 'O': '#10121a', 'N': '#2d3350', 'P': '#232838', 'p': '#181c28', 'Q': '#10131c', 'k': '#3a3e4a', 'K': '#14161c', 'z': '#4a4f38', 'q': '#3a3f2c', 'a': '#9a9aa2', 'T': '#7a6044', 'B': '#5a4630', 'b': '#3a2c1e', 'Z': '#14110e', 't': '#9a8060', 'G': '#8a8a90', 'g': '#6a6a72', 'A': '#c8c2b0', 'S': '#e8c19a', 's': '#c9946e', 3: '#f2d2b0', 4: '#a8745a', 5: '#b5645a', 6: '#8e6a52', 7: '#ffffff', 'r': '#b8584c', 'n': '#8a5a46', 'E': '#1a1418', 'W': '#e8e4dc', 'I': '#4a3828', 'H': '#6a4a2a', 'h': '#8a6438', 'D': '#3a2814', 1: '#a8844a', 2: '#2a1a0c', 'C': '#3a4a34', 'c': '#2a3626', 'M': '#4a5c42', 'e': '#1c261a', 'V': '#5a5e66', 'v': '#46494f', 'u': '#34363c', 'w': '#26282c' } },
+  { name: '은발 · 블랙', palette: { 'O': '#10121a', 'N': '#2d3350', 'P': '#232838', 'p': '#181c28', 'Q': '#10131c', 'k': '#3a3e4a', 'K': '#14161c', 'z': '#4a4f38', 'q': '#3a3f2c', 'a': '#9a9aa2', 'T': '#7a6044', 'B': '#5a4630', 'b': '#3a2c1e', 'Z': '#14110e', 't': '#9a8060', 'G': '#8a8a90', 'g': '#6a6a72', 'A': '#c8c2b0', 'S': '#e8c19a', 's': '#c9946e', 3: '#f2d2b0', 4: '#a8745a', 5: '#b5645a', 6: '#8e6a52', 7: '#ffffff', 'r': '#b8584c', 'n': '#8a5a46', 'E': '#1a1418', 'W': '#e8e4dc', 'I': '#4a3828', 'H': '#9a9eb0', 'h': '#b8bccc', 'D': '#5a5c6a', 1: '#d8dae6', 2: '#40424e', 'C': '#22242c', 'c': '#16181e', 'M': '#30323c', 'e': '#0e1014', 'V': '#8a7a58', 'v': '#6e6044', 'u': '#504630', 'w': '#3a3222' } },
+  { name: '적발 · 버건디', palette: { 'O': '#10121a', 'N': '#2d3350', 'P': '#232838', 'p': '#181c28', 'Q': '#10131c', 'k': '#3a3e4a', 'K': '#14161c', 'z': '#4a4f38', 'q': '#3a3f2c', 'a': '#9a9aa2', 'T': '#7a6044', 'B': '#5a4630', 'b': '#3a2c1e', 'Z': '#14110e', 't': '#9a8060', 'G': '#8a8a90', 'g': '#6a6a72', 'A': '#c8c2b0', 'S': '#e8c19a', 's': '#c9946e', 3: '#f2d2b0', 4: '#a8745a', 5: '#b5645a', 6: '#8e6a52', 7: '#ffffff', 'r': '#b8584c', 'n': '#8a5a46', 'E': '#1a1418', 'W': '#e8e4dc', 'I': '#4a3828', 'H': '#7a2a1c', 'h': '#a8442c', 'D': '#3e140e', 1: '#d06a48', 2: '#2a0c08', 'C': '#5a2430', 'c': '#3e1822', 'M': '#70303e', 'e': '#2a0e16', 'V': '#3a3e44', 'v': '#2c2f34', 'u': '#1f2125', 'w': '#16181b' } },
 ];
 let avatarIndex = 0;
 
 const SLIME_MATRIX = [
-  "........OOOOOOOO........",
-  ".......OGGGGggggO.......",
-  "......OGGGGGgggggO......",
-  ".....OGGGGGGGGGgggO.....",
-  "....OGHHHGHGGGGGgggO....",
-  "...OGHHHHGGGGGGGGgggO...",
-  "...OGGHGGGGGGGGGGGggO...",
-  "..OGGGGGGGGGGGGGGGGggO..",
-  "..OGGGGEGGGGGGGGEGGggO..",
-  "..OGGGEWEGGGGGGEWEGGgO..",
-  ".OGGGGEEEGGGGGGEEEGGggO.",
-  ".OGGGGEWEGGGGGGEWEGGggO.",
-  ".OGGGGGEGGGGGGGGEGGGGgO.",
-  ".OGGGGGGGGGGGGGGGGGGGgO.",
-  ".OGBBGGGGMGGGMGGGGGGBBO.",
-  ".OggggggggMMMgggggggggO.",
-  "OggggggggggggggggggggggO",
-  ".OOOOOOOOOOOOOOOOOOOOOO.",
+  "................OOOOOOOOOOOO................",
+  "..............OObcbcccccccccOO..............",
+  ".............ObbbcaaccccccccccO.............",
+  "...........OObbaaaaabccccccccccOO...........",
+  "..........ObbaaaaaaacccccccccccddO..........",
+  ".........ObbaaaaaaaacbcccccccccdddO.........",
+  "........ObbaaaaaaaaabbccccccccccdddO........",
+  ".......ObbaaaaaaabbccccccccccccdddddO.......",
+  "......ObbaaaaawwwwwbbcccccccccdddddddO......",
+  "......OcaaaawwwwwwwwwccccccccccddddddO......",
+  ".....ObaaaawwwwwwwwwwcccccccccdddddddeO.....",
+  "....OccaaaawwwwwwwwwwcccccccccdddddddeeO....",
+  "....OcaaaaabwwwwwwwwwcccccccccdddddddeeO....",
+  "...OccaaeeeeeeeeeeecccccceeeeeeeeeeeeeeeO...",
+  "...OcaaaabcbbEbbcccccccccccbaaEdbdddedeeO...",
+  "..OccaaaaccyEWWEcccccccwwccbyWWEEbdddedeeO..",
+  "..OcaaaaccEEEWWEEccccccccccEEWWEEEbbeedeeO..",
+  "..OcaaaabcEEEWWEEccccccccccEEWWEEEdbbeeeeO..",
+  ".OccaaacccEEEWWEEccccccccbbEEWWEEEddbeeeeeO.",
+  ".OcaaaacccEEEWWEEccccccccbaEEWWEEEddbeeeedO.",
+  ".OcaaaaccccEEEEEccbbbbbbbbbbEEEEEddebeeeedO.",
+  ".OcaaacccccccccccbbaacccbbcbdbddddedbeeeeeO.",
+  "OccaaacccccccccccbaaacccbbbbbbbdddebbeeededO",
+  "OccccccccccccccMcbaaacccbbbbMdbbbbbbeeeeeeeO",
+  "OcccccccccccccccMMMMMMMMMMMMddddddeeeeeeeedO",
+  "OcccccccccccccccttMttMttMttMddddeeeeeeeeeedO",
+  "OdcccccccccccccctbctcctcdtdddddddeeeeeeeedeO",
+  "OdccOccccOccccOcccbOcccdOddddOddeeOeeeeOeedO",
+  "OdddOccccOccccOcccccbbbbcddddOdeeeOeeeeOeedO",
+  ".OOO.OOOO.OOOO.OOOOcOOcOcOOOO.OOOO.OOOO.OOO.",
+  "..................OcO.OOcO..................",
+  "..................OcO...O...................",
 ];
-const SLIME_PALETTE = { O: '#0b1a10', G: '#41704a', g: '#2e5236', H: '#86b88c', E: '#ffcf3a', W: '#2a1a00', M: '#150a0a', B: '#2e5236' };
+const SLIME_PALETTE = { O: '#0b1a10', a: '#8fbf92', b: '#5a8d5f', c: '#41704a', d: '#2e5236', e: '#1f3a27', w: '#e8f6ea', E: '#ffcf3a', W: '#2a1a00', y: '#fff2b0', M: '#150a0a', t: '#d8d4c0', Y: '#c8a030', J: '#8a6a1c', R: '#a8202e', Q: '#fff6c8' };
 
-// 보스: 슬라임 킹 (46x39)
+// 보스: 슬라임 킹 (94x82)
 const BOSS_MATRIX = [
-  "............O..........O.........O............",
-  "...........OWO........OWO.......OWO...........",
-  "...........OYO........OYO.......OYO...........",
-  "...........OYO...O....OYO...O...OYO...........",
-  "...........OYO..OYO...OYO..OYO..OYO...........",
-  "...........OYOOOOYOOOOOYOOOOYOOOOYO...........",
-  "...........OYYYYYYYYYYRRYYYYYYYYYYO...........",
-  "...........OyyyyyyyyyyyyyyyyyyyyyyO...........",
-  "............OOOOOOOOOOOOOOOOOOOOOO............",
-  "...............OOGGGGGGggggggOO...............",
-  ".............OOGGGGGGGGggggggggOO.............",
-  "............OGGGGGGGGGGggggggggggO............",
-  "...........OGGGGGGGGGGGgggggggggggO...........",
-  "..........OGGGGGGGGGGGGGGGGGgggggggO..........",
-  ".........OGGGGGGGGGGGGGGGGGGGGggggggO.........",
-  "........OGGGGGGGGGGGGGGGGGGGGGGGgggggO........",
-  ".......OGGGGHHHHHGHGGGGGGGGGGGGGGgggggO.......",
-  "......OGGGGHHHHHHGGGGGGGGGGGGGGGGGgggggO......",
-  "......OGGGGGHGGGGGGGGGGGGGGGGGGGGGGggggO......",
-  ".....OGGGGEGGGGGGGGGGGGGGGGGGGGGGGGGEgggO.....",
-  ".....OGGGGGEEGGGGGGGGGGGGGGGGGGGGGEEGgggO.....",
-  "....OGGGGGGGGEEGGGGGGGGGGGGGGGGGEEGGGggggO....",
-  "....OGGGGGGGEEEEEGGGGGGGGGGGGEEEEEGGGGgggO....",
-  "...OGGGGGGGEWWEEEEGGGGGGGGGGEEEEEEEGGGggggO...",
-  "...OGGGGGGGEEEEEEEEEGGGGGGGEEEEEEEEGGGGgggO...",
-  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGggggO..",
-  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGGgggO..",
-  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGGgggO..",
-  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGGgggO..",
-  ".OGGGGGGGGGEEEEEWEGGGGGGGGGGEEEEEWEGGGGGGgggO.",
-  ".OGGGGGGGGGGEEEEEGGGGGGGGGGGGEEEEEGGGGGGGgggO.",
-  ".OGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgggO.",
-  ".OGGGGBBBBBGGGGGGGGMGGGGGGMGGGGGGGGGGGGBBBBBO.",
-  ".OGGGGGGGGGGGGGGGGGMMMMMMMMGGGGGGGGGGGGGGgggO.",
-  ".OGGGGGGGGGGGGGGGGGMWMWMWMWGGGGGGGGGGGGGGgggO.",
-  ".OGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgggO.",
-  ".OggggggggggggggggggggggggggggggggggggggggggO.",
-  "OggggggggggggggggggggggggggggggggggggggggggggO",
-  ".OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO.",
+  ".........................O.....................O....................O.........................",
+  "........................OQO...................OQO..................OQO........................",
+  "........................OQO...................OQO..................OQO........................",
+  "........................OQO.........O.........OQO.........O........OQO........................",
+  "........................OYO........OQO........OYO........OQO.......OYO........................",
+  ".......................OYYYO.......OQO.......OYYYO.......OQO......OYYYO.......................",
+  ".......................OYYYO.......OQO.......OYYYO.......OQO......OYYYO.......................",
+  ".......................OYYYO.......OYO.......OYYYO.......OYO......OYYYO.......................",
+  ".......................OYYYO......OYYYO......OYYYO......OYYYO.....OYYYO.......................",
+  ".......................OYYYO......OYYYO......OYYYO......OYYYO.....OYYYO.......................",
+  ".......................OYYYOOOOOOOOYYYOOOOOOOOYYYOOOOOOOOYYYOOOOOOOYYYO.......................",
+  "........................OJJYYYYYYYJYYYYYYJYJJJJJYYYYYJYYYYYYYJYYJYYJYO........................",
+  "........................OYYYJYJYYYYYYYJYYYYYRRYRRYRRYYYYYYYJJYYYYYJJYO........................",
+  "........................OYYYYJYYYYYJYYJYYYYYRRYRRJJRYYYYYJJYYJJYYYYYYO........................",
+  "........................OJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJO........................",
+  ".........................OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO.........................",
+  "....................................OOObbcbccccccccccccOOO....................................",
+  ".................................OOObbbcccccbcccccccccccccOOO.................................",
+  "...............................OObccbbcbbcbccccccccccccccccccOO...............................",
+  ".............................OObbbbcbbbcaacccccccccccccccccccccOO.............................",
+  "...........................OObbbbbbbaaaaaabcccccccccccccccccccccdOO...........................",
+  "..........................ObbbbbbbaaaaaaaabbccccccccccccccccccccddcO..........................",
+  ".........................ObbbbbbaaaaaaaaaabccccccccccccccccccccccddcO.........................",
+  ".......................OObbbbbaaaaaaaaaaaacbccccccccccccccccccccccdddOO.......................",
+  "......................ObbbbbaaaaaaaaaaaaaabbccccccccccccccccccccccdddddO......................",
+  ".....................ObbbbbaaaaaaaaaaaaaaabccccccccccccccccccccccdddcdddO.....................",
+  "....................ObbbbaaaaaaaaaaaaaaaaabbbcccccccccccccccccccddcddddddO....................",
+  "...................ObbbbaaaaaaaaaaaaaaaaaacbcccccccccccccccccccccccdddddddO...................",
+  "..................ObbbbaaaaaaaaaaaaaaaaaaacbbcccccccccccccccccccccdcdddddddO..................",
+  ".................ObbbbaaaaaaaaaaaaaaaaaaaccbccccccccccccccccccccccdcddddddddO.................",
+  "................ObbbbaaaaaaaaaaaaaaaaacbbbccbcccccccccccccccccccccdddddddddddO................",
+  "...............ObbbbaaaaaaaaaaaaaaacbbcbcbccbcbccccccccccccccccccdddddddddddddO...............",
+  "...............ObbbaaaaaaaaaaaaaabbbbbbcbcbbcccccccccccccccccccccccdddddddddddO...............",
+  "..............ObbbaaaaaaaaaaaaaabbbbbcbccbcbcccccccccccccccccccccddddddddddddddO..............",
+  ".............OcbbaaaaaaaaaaaaawwwwwwwwwcccbbcccccccccccccccccccccddcddddddddddddO.............",
+  "............OccbbaaaaaaaaaawwwwwwwwwwwwwwwbcccccccccccccccccccccdcdcdddddddddddddO............",
+  "............ObcbaaaaaaaaaawwwwwwwwwwwwwwwwwccccccccccccccccccccccccddddddddddddedO............",
+  "...........OcbbaaaaaaaaawwwwwwwwwwwwwwwwwwwwccccccccccccccccccccccdcdddddddddddddeO...........",
+  "..........ObbbcaaaaaaaaawwwwwwwwwwwwwwwwwwwwccccccccccccccccccccccdddddddddddddddeeO..........",
+  "..........OccbaaaaaaaaaawwwwwwwwwwwwwwwwwwwwbccccccccccccccccccccdddddddddddddddeeeO..........",
+  ".........ObccaaaaaaaaaaawwwwwwwwwwwOOOwwwwwwccccccccccccOOOccccccdcddddddddddddddeeeO.........",
+  ".........ObccaaaaaaaaaabwwwwwwwwwOOOOOwwwwwwbcccccccccccOOOOOcccccddddddddddddddeeeeO.........",
+  "........OcbcaaaaaaaaaabbbcwwwwwOOOOwwwwwwwwccccccccccccccccOOOOdcccddddddddddddddeeeeO........",
+  "........OcccaaaaaaaaacbbbbbwwOOOOwwwwwwwwwcccccccccccccccccccOOOOddddddddddddddedeeeeO........",
+  ".......OcccaaaaaaaaaabcbbbOOOOObbcbcbbbccccccccccccccccccccccccOOOOOdddddddddddeeeeeeeO.......",
+  ".......OcccaaaaaaaaabbbbOOOOObbbbcbcccccccccccccccccccccccccccccdOOOOOddddddddddeeeeeeO.......",
+  "......OcccaaaaaaaaeeeeOOOOeeeeeeeeeeecccccccccwwccccccccceeeeeeeeeeeOOOOeeeedddeeeeeeeeO......",
+  "......OcccaaaaaaaaacOOOObcbEbbccbbccccbcccccccccccccccccccccccdcccEdddOOOOddddddedeeeeeO......",
+  "......OccaaaaaaaaaOOOObyEEEWWEEEbcccccccccccccccccccccccccccccyEEWWEEEEdOOOOddddeeeededO......",
+  ".....OcccaaaaaaaaOOOccEEEEEWWEEEEbccbccccccccccccccccccccccccEEEEWWEEEEEddOOOdddeeeeedddO.....",
+  ".....OccaaaaaaaaaOcbcEEEEEEWWEEEEEccccccccccccccccccccccccccEEEEEWWEEEEEEdddOddeeeedeeeeO.....",
+  "....OcccaaaaaaaaacccEEEEEEEWWEEEEEEccccccccccccccccccccccccEEEEEEWWEEEEEEEddddedeeeeeedeeO....",
+  "....OcccaaaaaaaacbbbEEEEEEEWWEEEEEEbbbbbbccccccccccccccccccEEEEEEWWEEEEEEEddddddeeeeeddedO....",
+  "....OccaaaaaaaaacccbEEEEEEEWWEEEEEEaabbbbbbccccbbbbbbbcccccEEEEEEWWEEEEEEEdddedeeeeeedeeeO....",
+  "...OcccaaaaaaaaccccEEEEEEEEWWEEEEEEEabaaccbbcbbaaaacccbbccEEEEEEEWWEEEEEEEEddeeeeeeeeddedeO...",
+  "...OcccaaaaaaaaccbccEEEEEEEWWEEEEEEaaaaabcbbbbaaaaaccccbbccEEEEEEWWEEEEEEEdedeeeeeeeedeeeeO...",
+  "...OccaaaaaaaaacccccEEEEEEEWWEEEEEEaaaaacbcbbaaaaaacccccbbcEEEEEEWWEEEEEEEdddddeeeeeedddeeO...",
+  "...OccaaaaaaaaccccccEEEEEEEWWEEEEEEaaaccccbbbbbbaaaccccccbcEEEEEEWWEEEEEEEdedddeeeeeedeedeO...",
+  "..OcccaaaaaaaacccccccEEEEEEWWEEEEEabbaccccbbaaaabaaccccccbccEEEEEWWEEEEEEdddeeeeeeeeeeedeedO..",
+  "..OcccaaaaaaaacccccccbEEEEEWWEEEEaaabacccccbaaaabaaccccccdbccEEEEWWEEEEEdddedeeeeeeeeedeedeO..",
+  "..OccaaaaaaaacccccccbbaEEEEEEEEEbbbbbbcccccbaaaabaabbbcccdbcddEEEEEEEEEdddddeeeeeeeeeeeeddeO..",
+  "..OccaaaaaaaacccccccbaaaaaaaabbbbaccbbbbbbbbbbaabacccbbccdbddddddddddddddddeeeeeeeeeeeedeeeO..",
+  "..OccaaaaaaaacccccccbaaaaaaaabaabacccbbbcbbbbbbbaacccccbcbcddddddddddddddddedeeeeeeeeedeedeO..",
+  ".OcccaaaaaaaccccccccbcbcccccbaaaabbcbbcbbbbbaaaaaaccccccbbcdddddddddddddddeeeeeeeeeeeeeddeeeO.",
+  ".OcccaaaaaaaccccccccbcbcccccbaaaaabbbbbbbbbabaaaaaccccccbbddddddddddddddddeeeeeeeeeeeeeeddedO.",
+  ".OccaaaaaaaaccccccccbcbcccccbaaaaabbbccbbcbabbaaaacccccdbbddddddddddddddddeeeeeeeeeeeeeedeeeO.",
+  ".OccccccccccccccccccbbcbccccbbcccccbbbbbbcbaabbaaaccccbbdbddddddddddddddeeeeeeeeeeeeeeedddeeO.",
+  ".OcccccccccccccccccccbbbbccbbcccccMbcccbbcbaaabbbaccbbbcdbdMddddddddddddedeeeeeeeeeeeeedeeeeO.",
+  ".OcccccccccccccccccccccbbbbbbccccbbMMMMMMMMMMMMMMMMMMMMMMMMdddddddddddddeeeeeeeeeeeeeeedeeedO.",
+  "OccccccccccccccccccccccccbbbbbbbbbcttMttMttMttMttMttMttMttMdddddddddddddeeeeeeeeeeeeeeeeedeeeO",
+  "OcccccccccccccccccccccccccccbbbcccctcctcctbctcctcctcdtddtbdddddddddddddddeeeeeeeeeeeeeeeeddedO",
+  "OcccccccccccccccccccccccccccccbbbccbbbccccbbcccccdddddddbddddddddddddddeeeeeeeeeeeeeeeeedeeeeO",
+  "OdccccccccccccccccccccccccccccccbbbbcccccccbccccccddcddbbddddddddddddddeeeeeeeeeeeeeeeeeededeO",
+  "OccddcccccccccccccccccccccccccccccccccccccccbccdccddddbbdddddddddddddddeeeeeeeeeeeeeeeeededdeO",
+  "OdcccdccccccccccccccccccccccccccccccccccccccdbbcddddbbbddddddddddddddddeeeeeeeeeeeeeeeeeeededO",
+  "OddccccccccccccccccccccccccccccccccccccccccccddbbbbbbddddddddddddddeeeeeeeeeeeeeeeeeeeeeeedeeO",
+  "OddcccdcccccccccccccccccccccccccccccccccccccdccdcdddddddddddddddddeedeeeeeeeeeeeeeeeeeeeddddeO",
+  "OddcOddccOccccOccccOccccOccccOccccOccccOccccOdcddOddddOddddOddddOdddeOeeeeOeeeeOeeeeOeeeeOeeeO",
+  "OdddOcdcdOdcccOccccOccccOccccOccccOccccOdcccOddddOddddOddddOddddOdddeOeeeeOeeeeOeeeeOeeedOedeO",
+  ".OOO.OOOO.OOOO.OOOO.OOcO.OOOO.OOOO.OOOcOOOOO.OOOO.OOOO.OOOO.OOOO.OOOO.OOcO.OOOO.OOOO.OOOO.OOO.",
+  ".....................OcO.............OcO...............................OcO....................",
+  "......................O...............O.................................O.....................",
 ];
-const BOSS_PALETTE = { O: '#0b1a10', G: '#3a5f66', g: '#2a454c', H: '#7fb0b0', E: '#ff4d4d', W: '#2a0000', M: '#150a0a', B: '#2a454c', Y: '#b8902a', y: '#7a5c14', R: '#a8202e' };
+const BOSS_PALETTE = { O: '#0a1418', a: '#9ec8c8', b: '#6a9aa0', c: '#4a747c', d: '#34545c', e: '#22383e', w: '#e8f6ea', E: '#ff4d4d', W: '#2a0000', y: '#ffd0d0', M: '#150a0a', t: '#d8d4c0', Y: '#c8a030', J: '#8a6a1c', R: '#a8202e', Q: '#fff6c8' };
 
-const FIREBALL_MATRIX = [
-  "...OO...",
-  "..OYYO..",
-  ".OYWWYO.",
-  ".OYWWYO.",
-  ".OYYYYO.",
-  "..OYYO..",
-  "...OO...",
-  "........",
+// 총알 궤적 (16x4)
+const BULLET_MATRIX = [
+  ".........OOOOOO.",
+  "..OOYYYYYYYYYYWW",
+  "..OOYYYYYYYYYYWW",
+  ".........OOOOOO.",
 ];
-const FIREBALL_PALETTE = { O: '#e8531f', Y: '#ffb627', W: '#fff6c8' };
+const BULLET_PALETTE = { O: '#e8531f', Y: '#ffd06a', W: '#fff6d0' };
+// 공격력 업그레이드 아이콘 (탄약)
+const AMMO_MATRIX = [
+  "........",
+  "...YY...",
+  "..YWWY..",
+  "..YYYY..",
+  "..OOOO..",
+  "..OOOO..",
+  "..OOOO..",
+  ".OOOOOO.",
+];
+const AMMO_PALETTE = { Y: '#e0a040', W: '#fff2c0', O: '#b8862e' };
 
 const GEM_MATRIX = [
   "...BB...",
@@ -311,68 +681,138 @@ const HEART_MATRIX = [
   "...R...",
 ];
 
-// --- 지형 타일 / 장식 매트릭스 ---
-function buildGrassMatrix(speckList) {
-  const rows = Array.from({ length: 16 }, () => Array(16).fill('g'));
-  speckList.forEach(([x, y, code]) => { rows[y][x] = code; });
-  return rows.map((row) => row.join(''));
+// --- 지형 타일 (32x32 픽셀 매트릭스를 코드로 생성, 가장자리가 이어지도록 래핑) ---
+function createRandom(seed) {
+  let state = seed >>> 0;
+  return () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; };
 }
-const GRASS_MATRICES = [
-  buildGrassMatrix([[3, 2, 'd'], [11, 5, 'd'], [6, 9, 'l'], [13, 12, 'd'], [2, 13, 'l'], [9, 14, 'd']]),
-  buildGrassMatrix([[5, 1, 'l'], [12, 3, 'd'], [1, 7, 'd'], [8, 8, 'l'], [14, 10, 'l'], [4, 13, 'd']]),
-  buildGrassMatrix([[9, 2, 'd'], [2, 4, 'l'], [13, 7, 'l'], [6, 11, 'd'], [11, 13, 'l'], [1, 15, 'd']]),
-  buildGrassMatrix([[3, 3, 'y'], [4, 3, 'y'], [10, 6, 'y'], [11, 6, 'y'], [6, 12, 'y'], [13, 10, 'd'], [2, 9, 'd']]), // 마른 풀
-];
-const DIRT_MATRICES = [
-  buildGrassMatrix([[4, 3, 'd'], [12, 6, 'l'], [7, 10, 'y'], [2, 13, 'd'], [13, 14, 'l'], [9, 1, 'y']]),
-  buildGrassMatrix([[1, 5, 'y'], [8, 3, 'd'], [14, 9, 'd'], [5, 12, 'l'], [11, 14, 'y'], [3, 8, 'l']]),
-];
-const GRASS_PALETTE = { g: '#3a4533', d: '#2c3627', l: '#4b5a40', y: '#5f5d3c' };   // 음울한 이끼 낀 풀밭
-const DIRT_PALETTE = { g: '#3d3329', d: '#2f2720', l: '#4d4136', y: '#2a221b' };    // 메마른 흙
+function createTileGrid(fillCode) {
+  return Array.from({ length: 32 }, () => Array(32).fill(fillCode));
+}
+function wrapSet(tile, x, y, code) {
+  tile[((Math.round(y) % 32) + 32) % 32][((Math.round(x) % 32) + 32) % 32] = code;
+}
+function tileToRows(tile) {
+  return tile.map((row) => row.join(''));
+}
 
-// 벽돌/돌길: 4줄 높이 벽돌이 엇갈려 쌓인 패턴
-function buildBrickMatrix() {
-  const rows = [];
-  for (let y = 0; y < 16; y++) {
-    let row = '';
-    const brickRowIndex = Math.floor(y / 4);
-    const jointOffset = brickRowIndex % 2 === 0 ? 0 : 4;
-    for (let x = 0; x < 16; x++) {
-      let code = 'k';
-      if (y % 4 === 3) code = 'm';
-      else if ((x - jointOffset + 16) % 8 === 0) code = 'm';
-      else if (y % 4 === 0) code = 'n';
-      row += code;
-    }
-    rows.push(row);
+// 풀밭: 두 톤의 바닥 + 어두운 얼룩 + 수십 개의 풀잎. dryness가 높을수록 마른 풀이 늘어난다.
+function buildGrassTileMatrix(seed, dryness) {
+  const random = createRandom(seed);
+  const tile = createTileGrid('a');
+  for (let by = 0; by < 32; by += 4) for (let bx = 0; bx < 32; bx += 4) {
+    if (random() < 0.45) for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) tile[by + y][bx + x] = 'b';
   }
-  return rows;
+  for (let i = 0; i < 6; i++) { // 어두운 그늘 얼룩
+    const cx = random() * 32, cy = random() * 32, radius = 2 + random() * 4;
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
+      if (Math.hypot(x, y) < radius && random() < 0.7) wrapSet(tile, cx + x, cy + y, 'c');
+    }
+  }
+  for (let i = 0; i < 120; i++) { // 풀잎
+    const baseX = Math.floor(random() * 32), baseY = Math.floor(random() * 32);
+    const height = 2 + Math.floor(random() * 4), lean = random() * 2 - 1;
+    const tipCode = random() < dryness ? 'y' : (random() < 0.3 ? 'L' : 'l');
+    for (let k = 0; k < height; k++) {
+      wrapSet(tile, baseX + lean * (k / height) * 2, baseY - k, k === 0 ? 'd' : (k === height - 1 ? tipCode : 'b'));
+    }
+  }
+  for (let i = 0; i < 3; i++) wrapSet(tile, random() * 32, random() * 32, 'p'); // 작은 돌멩이
+  return tileToRows(tile);
 }
-const BRICK_MATRIX = buildBrickMatrix();
 
-// 폐허 바닥: 큰 석판 두 줄이 어긋나게 깔리고 금이 간 패턴
-function buildSlabMatrix() {
-  const rows = [];
-  for (let y = 0; y < 16; y++) {
-    let row = '';
-    const slabRow = Math.floor(y / 8);
-    const jointX = slabRow === 0 ? 10 : 4;
-    for (let x = 0; x < 16; x++) {
-      let code = 'k';
-      if (y % 8 === 7) code = 'm';
-      else if (x === jointX) code = 'm';
-      else if (y % 8 === 0) code = 'n';
-      else if ((x * 7 + y * 3) % 23 === 0) code = 'c'; // 잔금
-      row += code;
-    }
-    rows.push(row);
+// 흙길: 자갈과 갈라진 틈
+function buildDirtTileMatrix(seed) {
+  const random = createRandom(seed);
+  const tile = createTileGrid('a');
+  for (let by = 0; by < 32; by += 3) for (let bx = 0; bx < 32; bx += 3) {
+    if (random() < 0.4) for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) wrapSet(tile, bx + x, by + y, 'b');
   }
-  return rows;
+  for (let i = 0; i < 14; i++) { // 자갈: 왼쪽 위는 밝게, 오른쪽 아래는 어둡게
+    const cx = random() * 32, cy = random() * 32, radius = 1 + random() * 2;
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+      if (Math.hypot(x, y) <= radius) wrapSet(tile, cx + x, cy + y, x + y < 0 ? 'L' : (x + y > 1 ? 'd' : 'l'));
+    }
+  }
+  for (let i = 0; i < 4; i++) { // 금
+    let x = random() * 32, y = random() * 32;
+    for (let k = 0; k < 6 + random() * 8; k++) { wrapSet(tile, x, y, 'k'); x += random() * 2 - 0.6; y += random() * 1.4 - 0.5; }
+  }
+  return tileToRows(tile);
 }
-const SLAB_MATRIX = buildSlabMatrix();
-const ROAD_PALETTE = { k: '#5c5961', m: '#38363f', n: '#6e6a76' };     // 갈라진 낡은 돌길
-const WALL_PALETTE = { k: '#2f2c38', m: '#1a1820', n: '#413d4d' };     // 무너져 가는 성벽
-const FLAG_PALETTE = { k: '#4b4853', m: '#2d2b34', n: '#5d5965', c: '#26242c' }; // 폐허의 석판 바닥
+
+// 폐허의 석판 바닥: 큰 석판 두 줄, 입체감 있는 모서리, 금과 이끼
+function buildFlagTileMatrix(seed) {
+  const random = createRandom(seed);
+  const tile = createTileGrid('k');
+  const jointX = [11, 25];
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const row = y < 16 ? 0 : 1, localY = y % 16;
+    const noise = random();
+    let code = noise < 0.35 ? 'j' : 'k';
+    if (localY === 15) code = 'm';                                  // 가로 줄눈
+    else if (x === jointX[row]) code = 'm';                         // 세로 줄눈
+    else if (localY === 0 || x === (jointX[row] + 1) % 32) code = 'n'; // 윗/왼쪽 하이라이트
+    else if (localY === 14 || x === (jointX[row] + 31) % 32) code = 'd'; // 아랫/오른쪽 그림자
+    tile[y][x] = code;
+  }
+  for (let i = 0; i < 3; i++) { // 금
+    let x = 2 + random() * 28, y = 2 + random() * 28;
+    for (let k = 0; k < 7 + random() * 8; k++) { wrapSet(tile, x, y, 'c'); x += random() * 2 - 1; y += random() * 1.6 - 0.3; }
+  }
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { // 줄눈 사이 이끼
+    if (tile[y][x] === 'm' && random() < 0.28) { tile[y][x] = 'M'; if (random() < 0.5) wrapSet(tile, x, y + 1, 'g'); }
+  }
+  return tileToRows(tile);
+}
+
+// 돌길: 이음매 없이 이어지는 보로노이 조약돌 (각 돌은 왼쪽 위가 밝고 오른쪽 아래가 어둡다)
+function buildCobbleTileMatrix(seed) {
+  const random = createRandom(seed);
+  const cells = [];
+  for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) {
+    cells.push({ x: gx * 8 + 1 + random() * 6, y: gy * 8 + 1 + random() * 6, tone: (random() - 0.5) * 0.18 });
+  }
+  const tile = createTileGrid('k');
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    let best = 1e9, second = 1e9, bestCell = null;
+    for (const cell of cells) for (const offsetY of [-32, 0, 32]) for (const offsetX of [-32, 0, 32]) {
+      const distance = Math.hypot(x - (cell.x + offsetX), y - (cell.y + offsetY));
+      if (distance < best) { second = best; best = distance; bestCell = { cell, offsetX, offsetY }; }
+      else if (distance < second) second = distance;
+    }
+    if (second - best < 1.7) { tile[y][x] = 'm'; continue; }
+    const dx = x - (bestCell.cell.x + bestCell.offsetX), dy = y - (bestCell.cell.y + bestCell.offsetY);
+    const t = 0.5 + dx * 0.045 + dy * 0.055 + bestCell.cell.tone + (random() - 0.5) * 0.12;
+    tile[y][x] = t < 0.34 ? 'n' : (t < 0.5 ? 'j' : (t < 0.68 ? 'k' : 'd'));
+  }
+  return tileToRows(tile);
+}
+
+// 성벽: 어긋나게 쌓은 큰 벽돌, 입체 모서리, 이끼
+function buildWallTileMatrix(seed) {
+  const random = createRandom(seed);
+  const tile = createTileGrid('k');
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const course = Math.floor(y / 8), localY = y % 8;
+    const shiftedX = (x + (course % 2) * 8) % 32, localX = shiftedX % 16;
+    let code = random() < 0.3 ? 'j' : 'k';
+    if (localY === 7 || localX === 15) code = 'm';
+    else if (localY === 0 || localX === 0) code = 'n';
+    else if (localY === 6 || localX === 14) code = 'd';
+    tile[y][x] = code;
+  }
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    if (tile[y][x] !== 'm' && random() < 0.03) tile[y][x] = 'M';
+    if (tile[y][x] === 'k' && random() < 0.04) tile[y][x] = 'c';
+  }
+  return tileToRows(tile);
+}
+const GRASS_PALETTE = { a: '#363f2d', b: '#3b4631', c: '#2c3524', d: '#222a1c', l: '#4f6042', L: '#627654', y: '#6a663f', p: '#5a5a52' }; // 음울한 이끼 낀 풀밭
+const DIRT_PALETTE = { a: '#3d3329', b: '#43382d', c: '#33291f', d: '#241c15', l: '#5a4c3d', L: '#6c5c4a', k: '#1f1812' };      // 메마른 흙
+const FLAG_PALETTE = { k: '#4b4853', j: '#524f5b', m: '#2a2830', n: '#6a6674', d: '#3a3840', c: '#1f1d25', M: '#4d6b3e', g: '#3c5a30' }; // 폐허의 석판 바닥
+const ROAD_PALETTE = { k: '#5a5760', j: '#615e69', m: '#2b2931', n: '#757280', d: '#454350' };       // 갈라진 낡은 돌길
+const WALL_PALETTE = { k: '#34303f', j: '#3a3646', m: '#17151d', n: '#4c475a', d: '#25222e', M: '#3e5a34', c: '#100f15' };       // 무너져 가는 성벽
 
 const SKULL_MATRIX = [
   "........",
@@ -418,148 +858,308 @@ const ROCK_MATRIX = [
 
 // --- 폐허 소품 (바닥 기준으로 세워 y좌표 순서로 그림) ---
 const PROP_PILLAR_MATRIX = [
-  ".......O..O...",
-  "...O..OlOOlO..",
-  "..OlO.OlOOlO..",
-  "..OlO.OlOldO..",
-  "..OlOOOlOldO..",
-  "..OlOlOlOldO..",
-  "..OlOlOllsdO..",
-  "..OllslsssdO..",
-  "..OlssssmsdO..",
-  "..OlssmsmmdO..",
-  "..OlsmmsmsdO..",
-  "..OlssmsssmO..",
-  "..OlssmsmsdO..",
-  "..OlMsmsmsdO..",
-  "..OmssMmmsdO..",
-  "..OlssmsssdO..",
-  "..OlssmsmsdO..",
-  "..OmssMsmsdO..",
-  ".OOlMsmsmsdOO.",
-  "OlMsMssssssllO",
-  "OlssssssssssdO",
-  "OlssssssssssdO",
-  "OlssssssssssdO",
-  "OldMdddddddddO",
-  ".OOOOOOOOOOOO.",
+  "...................O......",
+  ".............OO...ONO.....",
+  "............OlNO..OMMO....",
+  "......O.....OdO...OdmO....",
+  ".....ONO.....ONO..OsmO....",
+  "....ONdO....ONmO.ONdmO....",
+  "....OsmO....OmmO.OmmO.....",
+  "....OldO....OdO.OsddmO....",
+  "....OldO....OddOOsdmO.....",
+  "....OsmO.OO..OdOOsdmdO....",
+  "....OldOOlNOONmOOdmdmO....",
+  "....OsdOOsdOOdmOOsdmmO....",
+  ".....OdOOsmO.OsMdmddmO....",
+  "....ONmNOmOOOMdmmmmmmO....",
+  "....OssMsssNsdddddmdmO....",
+  "....OsssdsdddddddddmmO....",
+  ".....OlsdddddddddddmmO....",
+  ".....OssddddddddddmmmO....",
+  "....ONssdsssdddddddmmO....",
+  "....OlsdssddsdddddmdmO....",
+  "....OmmsmmmdmmmmmmdmmO....",
+  "....OldsddddddddddmmO.....",
+  "....OldmmdddddddddddNO....",
+  "....OsmmsddsddddmddmmO....",
+  "....OmmddssddddddddmmO....",
+  "....OlsdssddddddddddmO....",
+  "....OlsssssdssddddmmmO....",
+  "....OmmmmsmmmmmmmdmmmO....",
+  "....OsdsddddddddmddmO.....",
+  "....OssdddssddddddddMO....",
+  "....OssddNsMdddMddNdmO....",
+  "....OsNsdsMdNdddNdddmO....",
+  "....OsddsdsdddddMdMNmO....",
+  "....OsssMssdddddmdmdNO....",
+  "....OssmmNmmmmNNNmdmO.....",
+  "....OlddsddsdddddMmdNO....",
+  "...ONlsssddddddddddmmO....",
+  "..OOMsdddNdddddddddmmNO...",
+  ".OMNMMsddMdmNddddddddMOOO.",
+  ".ONlmmNddsMdsdddddmmMdNsmO",
+  "OlMmsssddsMddMddNMmdmdmmmO",
+  "OmmmmNsmNsMmmmNmmmmmmmmmmO",
+  "OMsssssssMdddNddddddmmmMmO",
+  "ONsMsdssssdMdMdddmddddmdmO",
+  "OlssssssssdddsddddddMmmmmO",
+  "OMsMsssssdsdssdddddMddMmNO",
+  "OssssdssssMddNdmNmmdddNmMO",
+  ".OsddMddddmdmdmOdmmmmmOmO.",
+  "..OOOOOOOOOOOOO.OOOOOO.O..",
 ];
 const PROP_ARCH_MATRIX = [
-  "....................OOOOOOOOOOOOO...................",
-  ".................OOOlllllllllllllO..................",
-  "...............OOlllssssssssssssdO..................",
-  ".............OOllsssssssssssssssdO..................",
-  "............OllssMssssssssssssssdOO.................",
-  "...........OlssssssmsssssssssssssllO................",
-  "..........OlssssssssssssssMsssssssdO................",
-  ".........OlssssMssssssssdddddsssssdO................",
-  "........OlsmssssssssddddOOOOVldddsdO................",
-  ".......OlsssssssMsddOOOVO..OVOOVOVdOOOOOOOOOOO......",
-  "......OlsssssssssdVO..OVO..OVOOVOOOlVlllllllllO.....",
-  "......OlssmsssssdOVO..OVO..OVOOVO..OlmsssssssdO.....",
-  ".....OlssssssssdOOVO..OVO..OVO.O....OlsssssssslO....",
-  ".....OlsssssMmdO.OVO..OVO..OVO.......OlsssssssdO....",
-  "....OlsssssssdO...O....O...OVO........OlssssssslO...",
-  "....OlssssssdO.............OVO.........OlssssssdO...",
-  "...OlsssssssdO.............OVO.........OlssssssslO..",
-  "...OlssssssdO...............O...........OlssssssdO..",
-  "...OlssssssdO...........................OlssssssdO..",
-  "...OlssssssdO...........................OVssssssdO..",
-  "...OlssssssdO...........................OlsmssssdO..",
-  "...OlssssssdO...........................OlssssssdO..",
-  "..OlsssssssMO...........................OlssssssslO.",
-  "..OlssssssdO............................OlssssssdO..",
-  "..OlsssmssdO............................OlssssssdO..",
-  "..OlssssssdO............................OlssssssdO..",
-  "..OlssssssdO............................OlssssssdO..",
-  "..OlsssssmdO............................OlssssssdO..",
-  "..OlsssMssdO............................OlsssssmdO..",
-  "..OlssssssdO............................OlssssssdO..",
-  "..OlssssssdO............................OlssssssdO..",
-  "..OlssmsssdO............................OlssssssdO..",
-  "..OlssssssdO..OOOOO..............OOOO...OlssssssdO..",
-  "..OlssssssdO.OlllllOOOO.......OOOllllO..OlssssssdO..",
-  ".OOlssssssdOOOlssssllllO.....OlllsssdO.OOlssssssdOO.",
-  "OllddddddddllOlddddddddO.....OlddddddOOllddddddddllO",
-  ".OOOOOOOOOOOO.OOOOOOOOO.......OOOOOOO..OOOOOOOOOOOO.",
+  "..............................................O................O......................................",
+  "........................................OOOO.ONOOOOO.O.O.OOOOOONO.....................................",
+  "......................................OOlssMOOMsNsMdONOsONssdssMO.....................................",
+  "..................................OOOONsdsddMsddddddMdNddddddddddO....................................",
+  "................................OOlMNsddsdddddddddddddddddddmdmdmO....................................",
+  "..............................OONsdmddddddddddddddddddddddddddddmO....................................",
+  "............................OONssdmssddddsddddddddddddddddddddddmO....................................",
+  ".........................OOOMsddddddsdsddddddddddddddmdddddddddmO.....................................",
+  "........................ONNsddsddddddddddddddddddddddmmddddddddddOO...................................",
+  ".......................OlMssdddddsdddddddsddddddddddddmddddddddmdNNO..................................",
+  "......................OOsssdddsdsdsddddddsddddddddddddmdddddddddddMmO.................................",
+  "....................OONOOssdsdsdddsdddddsddddddddddddmmmdddddddddddddO................................",
+  "...................ONOsNMdsdsddsdddddddddddddddddddddddddddddmddddddmO................................",
+  "..................OOMsddsdsdddddsddsddddddddddddddddddddddddmdddddddmO................................",
+  ".................ONOsdsssdddddsssdddddddddsddddddddddddmddddddddddddmO................................",
+  "................OOMlssddsdsddsdsdddddddddddddddmmddmdmmVdmdddddmmddmmO................................",
+  "...............ONOsdssssddddddssdddddssdddddddmOOOOOOOOVmOsddddmddmdmO................................",
+  "...............OMldsddddssdddddsdddddddmmmmmmmO.......OVOOdmmmmmmdddmO................................",
+  "..............OOssddddsdddddsdssddsdddmOOOOOOVO.......OVO.OOOOOVmmddmO..................O.............",
+  ".............OMsdsddddsdsdddddsdddddmmO.....OVO.......OVO.....OVOOdmOOOO.O.OOOOOOOO.OOOONO............",
+  ".............OOssdsssdssdddddddddsmmOO......OVO.......OVO.....OVO.OOdMNNOsOMmMmddsmOsNddMNO...........",
+  "............ONsssdssddsddddsddddsdOVO.......OVO.......OVO.....OVO...OdmMNdsmmdmmddmOOsmdmmMO..........",
+  "............OlsdddddddsddsdddddddmOVO.......OVO.......OVO.....OVO....OmOsdmdmdddmmdNddmmmmmO..........",
+  "...........OlsdsdddsdsssdsddsddmOOOVO.......OVO.......OVO.....OVO.....OOsdmmdmmddddmdddddmmMO.........",
+  "...........OsssddsddddddssdddddmO.OVO.......OVO.......OVO.....ONO......OmmmmmmmmmmmmmdmmmmmmO.........",
+  "..........ONddddsdsddsddddddsmOO..OVO.......OVO.......OVO.....ONO.......OONOdmdddmdmmmdmmmdmmO........",
+  "..........OsdsssddsdsdddsddddmO...OVO.......OVO.......OVO.....ONO........OMNdmdddmmddmmmdmdmOO........",
+  ".........ONssddsddddsdsddddmOO....OVO.......OVO.......OVO......O..........OOdddmdmdmddmdmdmdsNO.......",
+  ".........ONssdddddsddsdsdsdmO.....OVO.......OVO.......ONO..................OmmddmdmmddmddmmmmmO.......",
+  ".........OMdsdddddddddsdddOO......OVO.......OVO.......ONO...................OOddmdmdmdmdmmddmdNO......",
+  "........OMdssddsddsddddddmO.......OVO.......OVO.......ONO....................OmmmmdmdddmmmmmmmOO......",
+  ".......ONddssdddddsdsdddmO........OVO.......ONO........O......................OOdddmmmmdmmddmdNNO.....",
+  ".......OlsdddsddsssdsdsdO.........ONO.......ONO................................OsmmdmmmddmmmmmdmO.....",
+  "......OMsdsdddsddsdddssmO.........ONO.......ONO................................OsmdmmmmmdmmmmdmmNO....",
+  "......OlsssdddsdsdsdsddO..........ONO........O.................................OdmdmdmmmdmdmmmmmmO....",
+  "......OsddsssddddddddddO...........O............................................OmmdddmmdmmmdmdmmO....",
+  "......OdssddddddsddddddO.........................................................OddddmdmddmmmmmmO....",
+  ".......OsdssdssdddsddddO........................................................OsdmdddddmmmmmmmmO....",
+  "......ONsMdsdddsMddMdMmO........................................................OsMmNdddmmMmmNmmO.....",
+  "......OddddsddddsdssMdO.........................................................OdMmmNmmmmmdNNddmO....",
+  ".......OsddsddsssdNddNMO........................................................OdmmmddmmMMmNdmdmO....",
+  "......ONNMdsddsdsddMdmO.........................................................OddddmddNmMmMdmdmO....",
+  "......OOOssMdddsdddNNdMO........................................................OMMdddmdmdmdddmmNO....",
+  ".....ONNNdddNdsdsssdddmO........................................................OdmmmMMmmmmdNdmmMmO...",
+  ".....OsdsddsNddddNsddsmO.........................................................OMmmdmmmddmNmmmmNmO..",
+  "....OlddddsNddsdssssdmO.........................................................OMMdmMmmNdmmmmmmmmmO..",
+  "....OsdsdsddsMddMddNNO...........................................................OdmmdddmmmmmmdMmmO...",
+  "....ONsddddNdddddsdddO..........................................................ONmmmmddmmmNmddmmO....",
+  "....OMMsssNsdddssNddmO..........................................................OMNNmdmNddmddmmNMO....",
+  "....OssddsddddddddsdmO..........................................................OdmdmmddmmmddmmmmO....",
+  "....OsdddsdsssssdNddO...........................................................OdMmNmdmmmmmmmmmNO....",
+  "....OsdsddssddddMMMddO..........................................................ONdMmmdMmdmMmdNmmO....",
+  "....OMdsdsddddsdsddNdO..........................................................OMNmmmmdmdddMmmmmO....",
+  "....OsdMddddsdsdsdddmO..........................................................OsmNMmddMmMdmmdmO.....",
+  "....OsdsddNddsddddddmO..........................................................OdmdmmmmmMdmmmmmmO....",
+  "....ONNddsddsddNdddsdO..........................................................OdmdmmdmdmMdmdNNmO....",
+  "....OsssNssdsddddddsmO..........................................................OdmmmdmdmMmmdmmmmO....",
+  "....OdssNssddNdsdddsmO...........................................................OsdmmddmdMmmmmmO.....",
+  ".....OMdMdMNddsddNMddO..........................................................OsdMdddmdmmmmmNmmO....",
+  "....ONsNdNsddsNdddddmO...........................................................OdMmdmdmddmmdmmmO....",
+  "....OlssssMssddMsdMdmO..........................................................ONmmmmddmmMNmdmmmO....",
+  "....OsddddsssNddddsddO...........................................................OdmdmmdmdmmmmMmmO....",
+  "....OsNddddddddNMdddmO..........................................................OsddmmNmmmmmmmmNmO....",
+  "....OMddsdddddddddsdmO..........................................................OdNNNdmmmmmmmmmMmO....",
+  "....OlssddddddddNsddMO..........................................................OdNdmmmdmmmmmmmmO.....",
+  "....OsNssdddsddNddsdmO......OOOOOO.O..............................OOOOOO........OdmdmMMNmdmmmmmmmO....",
+  "....OsdNdNMdMNdssMdmO......ONsssMNOdOO...........................OsdNdddO........ONmNmmmmdmmmdmmO.....",
+  "....OlsdsddddssddddsdO....OldddddmOOldOOOOOO................OOOOONdmmdddNO......OsMdmdmmMMNmmmmmmO....",
+  "....OsdsdddddMddsdddmO....OsddddddsNddsNMMNsO..............ONlsNNmmdmdddmO......OddmmmdddddmmmmmmO....",
+  ".OOOlddssdddddsdddMddMOOO..OsdddddddddddddMddO............OsMdddmddmdNmmmO...OOOdddmmdmdmMmmdmmmNmOOO.",
+  "OMsOsNsNsdNNdddMdmsdddsNdOONddddddddmdddddmdmO............OmddNmdNdmMddMmO..OsNOOdddmmmNddmmNmNmmmddmO",
+  "OddMddddmmmmddmMmOddmNmmmO.OdddmmmNmOdmmmMmmO..............OdmmmmNmmmmmmO...OdmdMNmmmmmOmmmNmmmmmmmmmO",
+  ".OOOOOOOOOOOOOOOO.OOOOOOO...OOOOOOOO.OOOOOOO................OOOOOOOOOOOO.....OOOOOOOOOO.OOOOOOOOOOOOO.",
 ];
 const PROP_TOMB_MATRIX = [
-  "....OOOO....",
-  "...OllllO...",
-  "..OlsssslO..",
-  ".OlsssssslO.",
-  "OlsssmmssslO",
-  "OlsssmmsssdO",
-  "OlsmmmmmmsdO",
-  "OlsssmmsssdO",
-  "OlsssmmsssdO",
-  "OlssssssssdO",
-  "OlssssssssdO",
-  "OlsssssssMdO",
-  "OlMsssssssdO",
-  "OldMddddMddO",
-  "OeeeeeeeeeeO",
-  "OeeEeeEeeEeO",
-  ".OOOOOOOOOO.",
+  "............OO........",
+  ".......OOOOONNO.......",
+  "......ONNNMsMMOO......",
+  ".....OlMddddddNmO.....",
+  "....OOsddddddddmOO....",
+  "...OlssdddddddddsMO...",
+  "..OOlsdsddmmddddmmOO..",
+  ".OlssdsdddmmddddmmNNO.",
+  ".OssdsmmddmmddddmmdmO.",
+  "OsssssdmsdmmddddmdmdmO",
+  ".OlddddmmmmmmmmmmdmdmO",
+  "OlsdsddmmmmmmmmmddmmmO",
+  "OsdsddsdddmmdddddmddmO",
+  "OlsdddsdddmmddddddddmO",
+  "OldssdsdddmmdddmddddmO",
+  "OddddssdddmmdddmdmdmmO",
+  ".OOsddddddmmdddmmdddmO",
+  "ONsdddddddmmddddddmmmO",
+  "OlssddddddddddmdddmmO.",
+  "OddsddddddddddddmmmmMO",
+  ".OsddsddddddddmdmmmmmO",
+  "ONsdsdddddddddddmmmdmO",
+  "OsssMddddMdmddNMddMdmO",
+  "OsddMdNdMddddNddmmddmO",
+  "OlMdddddddddddNdmdddmO",
+  "OsdddddddMddmdMdmdNdmO",
+  "OMddddddMdddNddmmMmmO.",
+  ".OddmmdmmmmmmmmOmNmmO.",
+  "..OOOOOOOOOOOOO.OOOO..",
 ];
 const PROP_TREE_MATRIX = [
-  "..................O...............",
-  ".................ObO..............",
-  ".................ObO..............",
-  "...........O......ObOOOO..........",
-  "..........ObO.....ObObkkO.........",
-  ".......OO..ObO....ObkOOO.O........",
-  "...O..ObkO.ObO....ObO...ObO..O.O..",
-  "..ObO.OObOObObOO.OObO....ObOObObO.",
-  ".OObOObkObkkkkkkObkO......ObkkkO..",
-  "ObObkkkkObkkOOObkkkO......ObkOOO..",
-  "OObkkObOObOO...OOObO......ObO.ObO.",
-  "bObkkOObObO.....ObkO......ObO.ObO.",
-  "bkkkkkObkO......ObkO.....ObkOObkOO",
-  "bOObObkkkO......ObkO.....ObkkkObkk",
-  "O.ObOOObO........ObkO.OOOObkOOOObO",
-  "..ObO.ObkO.......ObkOObkkkObkkkkOO",
-  "OOObO.ObkO.......ObkkkkkOO.OOOOObk",
-  "bkkkkOObkO........ObkOOO........OO",
-  "OOOOObObkO.......ObkO.............",
-  "....ObkkkO.......ObkO.............",
-  "OOOOOObkkO......ObkkO.............",
-  "bkkkkkkkkkOO....ObkkO.............",
-  "bOOOOOOOObkkOO..ObkkO.............",
-  "bO.......ObkkkOOObkkO.............",
-  "O.........OObkkkkkkO..............",
-  "............OObkkkkO..............",
-  "..............OObkkO..............",
-  "...............ObkkO..............",
-  "...............ObkkO..............",
-  "...............ObkkO..............",
-  "...............ObkkO..............",
-  "..............ObkkkO..............",
-  "..............ObkkkO..............",
-  "..............ObkkkO..............",
-  "..............ObkkkO..............",
-  "..............ObkkkO..............",
-  "..............ObkkkkO.............",
-  "..............ObkkkkO.............",
-  ".............OObkkkkOO............",
-  "............ObkkkObkkkO...........",
-  "...........ObkkkkObkkkkO..........",
-  "...........ObkkkkkkkkkkO..........",
-  "............OObOOOOOObO...........",
-  "..............O......O............",
+  ".......................O........................................................",
+  "......................OcO...O...................................................",
+  "............O..........ObO.OaO...O..............................................",
+  "...........ObOO........ObO.ObOOOObO.............................................",
+  "...........ObOcO..OO....ObOObOabcO.....O...................O....................",
+  "............ObdO.OadO....OabcObbdO....ObO.................ObO...O...............",
+  "............ObcOObOO......ObOaccdO..OObO...................ObO.ObO...O..........",
+  ".........O..OacOacO...O...OadOaccO.OacO............O........ObOObO.OObO.........",
+  "........ObO.OabcOO...ObO.ObcOObcObOObO............ObO.......ObOOcOOacO..........",
+  "........ObO..OacO.....OcOObdOObOOabcO.............ObO..O.....ObOcOacO...........",
+  "........ObO..ObO.......ObObcOOabcObO.....O........ObO.ObO.O.O.ObccOO...O........",
+  "...OOO..ObO..ObO...OOOOOOabcOObOOObO...OOcO.......ObOOacOObObOObcO....OaO..O....",
+  "OOOabcOOObO..OcO..OaccbbbbbbbbcO.ObO.OOacO........OabccdOObbcOOcO....ObOO.ObO...",
+  "acOOOOabbcO..ObO...OOObOOOabbccOOadOObcdO.........OcOOOcOObdO.ObO....OabcObO....",
+  "ObO...OOOObOOacdO....ObO.OabbbdOaccccOabcO.......OadO..ObcdO..ObO....OcOOObO....",
+  ".ObO.....ObcbcdO..OO.ObOOOaccccbccdOabbbcOO....O.ObO..O.OObO..OacO..ObcccccO....",
+  "O.ObO.....OOaccO.OacOacOaccccccccbbbbbbbbbcO..ObOadO.ObO.ObO..OabdOOcOOObdO.OO..",
+  "bOOObOOOOOOabbbcO.OObObOOObObObbbdObOOabbbbcOOObcccO.ObOOabcO.ObbccdO..OacOOacO.",
+  "acbcbccbbbbbbbbcOOabbbdOacccObOacOOabcOadOObbcbbccO..ObObObO.OabbcdOOOOOabbcOO..",
+  "ObcdOOOOOOObOabbcOObcObOaccOObOabbcOOOacccccOOacbdO..ObObObOOcObccbcbbbbbbbbcO..",
+  "bOOO.......ObObbccccdOaccbcO.ObOabcOOOcOOOOObOOOacO..OacObbbccdObcbbdOOabcOOadO.",
+  "O...........ObbbcdOacOOabcO..OabcbdOadO.....O..OaObO.OcOObbbdOObOOacOOabcOOObObO",
+  "........OOOOOOObcbcObOOabbcOObOOabcccO.........OabcOObOadObcbbbbbcOO.ObObOadOOO.",
+  ".......OaccbbbcccbccOabbbbcOObOObcdOO..........OabcOOcObcdOOabcOObOOObOObccdOcO.",
+  "........OOOOOOOabbbbbbbbbbbbdO..ObbdO..........OabcbccbbbcOOabcO.OadOabcOOOObO..",
+  "..........O....OOOabbbbbbbcccOO.OabcO..........OabbccccbcOOabcO..ObbccOO..ObO...",
+  ".........OcOO...OabbcbcdOOOabcdOabbcO...........ObcbcccOO.OabcOOOOObccdOOObO....",
+  ".........OabcOOObOOOaccdO..OOabbbbbcO...........OabcbbcO.OabdOObbcdOOOacbbcO...O",
+  "O.........OOOabcOOOacccbdOOOabbbbbbcO...........OabbcOO..OacbccccOO...OOOOObO.Ob",
+  "cO...........OabcbcbccbcbcbbbbbbbbcdO...........OabbcO...ObbccdOO....O.....ObOac",
+  "bO.....OOOOOOacObcbdOOabbbbbbbbbbcbdO...........OabcO...OacbdOOO....ObO.OOOabdOb",
+  "bO....OabcbbbdObOOOO.OabcOOabbcbccccdO.........OabbcO.OObcbcbbbcOOOObOOOabcOOOOO",
+  "acOO...OOOOcOacO.....OabcO.OOaccdOOabcO........ObbcO.OacbdOOOOabbbbbcOabcdOOOOac",
+  "abbcO....ObOObO......OabcO...OOacdOOabcO......OacccOOacccO....OOOOabbcccccbcbdOO",
+  "OabcO.....OObO......OabbbdO...OaccOOabbcOO....ObccdObbcOOOOOOOOabbcccObbcdOOOabc",
+  ".OaccOO....ObO......OabcbdO....OaccOOabbbcO...ObbcccbbbbbbbbbbdOOOOOadOOaccO.ObO",
+  "..OaccdO...OaO......OacccdO....OaacO.OabccdO.ObbccbbbcOOOOOabccOOOOadObOOacO..Ob",
+  "...OaccO..ObO.......OacbcdO.....OabcO.OacbccOacbbbbcOO....ObccOacccOO.O..OObOOOO",
+  "....OabcO.ObO.......OacbbcO.....OabcOOOObbcbbbbbbbcO.......OOcOOOOcO.......Oabbd",
+  "OOOOOabbcOOO........OabcbcO......OabcbdOOabbbbbbbbcO........OadO..OaO.......OacO",
+  "abbbbbbbbbbcOOOOOOOOOOabbbcO.....OabcbdOOabbbbbbcOO..........OObO..ObO......OcOb",
+  "OOOOabbbcOacccbccbbbcOabbbcO......ObcbbbbbbbbbbcO.............OacOO.O........OcO",
+  "OabcbcOOO.OOOOOOabbbbbbbbbdO......OabbbbbbcOabbbcO.............OabcOO........ObO",
+  "abcOOO..........OOOOOabccbdOO......OOabbbcOOacbbdO.............ObOOacO.......ObO",
+  "OOO..................OOObcccdO.......OabcOOabbcdO..............ObO.OO........ObO",
+  "........................ObcbccO......OaccOOabccdO..............ObO............O.",
+  "........................OabbbbcO....OabbcdOaccbcO..............OcO..............",
+  ".........................OOabbbcO...OabccdOabcbcO...............O...............",
+  "..........................OabbbcOO..OacccccbbbcO................................",
+  "...........................OacbcbdO.ObcbccbbbbcO................................",
+  "............................OabccdO.OabbbbbbabcO................................",
+  ".............................ObccbdOOabbabbbbbcO................................",
+  "............................ObcccbbcOabbbbbbbbdO................................",
+  ".............................ObbbbbbbbbbbbbcbdO.................................",
+  ".............................OabbbbbbbbbbcbbcdO.................................",
+  "..............................OabbbbbbbbbcccccO.................................",
+  "...............................OabbccbccbcbbcO..................................",
+  "...............................ObccccbcccbcbcO..................................",
+  "................................ObcbcbcccbbcO...................................",
+  "................................OacbcbcbbbcO....................................",
+  ".................................ObbbbbbbbbcO...................................",
+  "..................................OOabbbcOOO....................................",
+  "...................................OaabbcO......................................",
+  "..................................OabbbbbcO.....................................",
+  "..................................OacbbbcdO.....................................",
+  "..................................ObbcbbccO.....................................",
+  "..................................ObccccbdO.....................................",
+  "..................................ObcbbcbcO.....................................",
+  "..................................OaccbbbcO.....................................",
+  "..................................OabbbbbcO.....................................",
+  "..................................OabbbbbcO.....................................",
+  "...................................OabbbbbcO....................................",
+  "..................................OabbbbcbcdO...................................",
+  "..................................OabcbccccdO...................................",
+  "..................................ObcbccccccO...................................",
+  "..................................ObccbcccbMO...................................",
+  "..................................ObbcbbcbbcO...................................",
+  "..................................OMcMbbbbbcO...................................",
+  "...................................OabbbbbbbcO..................................",
+  "...................................OababbbbbcO..................................",
+  "...................................OabbbcMbbcO..................................",
+  "..................................OabMbbbbcccdO.................................",
+  "..................................OabbbbbccbcdO.................................",
+  "..................................OacMccbccbccO.................................",
+  "..................................ObbccccbcbbcO.................................",
+  "..................................OMcbbbbcbbbcO.................................",
+  "..................................OabcMbbbbbacO.................................",
+  "..................................OacbbbabbbbcO.................................",
+  ".................................OOabbbbbbMbccOO................................",
+  "................................OabbbbbbbbcccMccO...............................",
+  "..............................OOOabbbcbccbcccccdOOO.............................",
+  ".............................OabbbbbbbbbcbbccMbbbccO............................",
+  "........................OOOOOabbbbbbbbcbbbcbMbbbbMbcOOOOO.......................",
+  ".......................OabbcOabbbbbcbMdOOOOaMbbbbbbcOacccO......................",
+  "........................OOOOabcOOOMccdO....OabcOOOabcOOOO.......................",
+  "..........................ObOOO..OacOO......OaMcO.OOOcO.........................",
+  "...........................O....ObcO.........OOadO...O..........................",
+  "...............................OcOO............OOcO.............................",
+  "................................O................O..............................",
 ];
 const PROP_RUBBLE_MATRIX = [
-  ".........OOOO..",
-  "..OOOOOOOllllO.",
-  ".OlllllllsssslO",
-  "OlsssssssssssdO",
-  "OlsssssssssssdO",
-  "OlsssssssssssdO",
-  "OlsssssssssssdO",
-  "OlssddddssssdO.",
-  ".OldOOOOldddO..",
+  ".....OOOOOOOOOO.O..................",
+  "....OlslsMssmmdONO.................",
+  "...ONdsssddsmsdNMO..O..............",
+  ".OOMsdddsdsddmsddNOOdOO............",
+  "OlNddddddddsddddddNNdNdOOOOO.OO....",
+  "OldsdsdsddddddsddddddddsMsNmOldOO..",
+  "msddssdddsddsdddddddddddddddsddNmO.",
+  "ddssdsssdsdddddddddddddddddddmdmOO.",
+  "OldsssddsdddsdddddddddddmddddmdddNO",
+  "OsdsdddddsddsdddddddddddmdddddmddmO",
+  ".OOssdsdddddddddddddddddddmdmdddmO.",
+  "..OsmdmmmdddddddddddmddmddddmdddmNO",
+  "...OOsMdsdddNNddMddMdddddmmmmddMmmO",
+  "....OdmdNMdmOONNdmdmddddddmmmdMmmO.",
+  ".....OOdmOmO..OdmOMmmmmddddmmddmmO.",
+  ".......OO.O....OO.OOOOONmddmdmdmmO.",
+  ".......................OOdmmmmmOO..",
+  ".........................OOOOOO....",
 ];
-const PROP_PALETTE = { O: '#15131a', s: '#5a5762', l: '#7c7886', d: '#3a3842', m: '#26242c', M: '#4d6b3e', V: '#2f5a30', e: '#3a3128', E: '#2a221b', k: '#2a2220', b: '#4a3c34' };
+const PROP_PALETTE = { O: '#14121a', l: '#8a8694', s: '#6a6674', d: '#4a4752', m: '#2f2d38', M: '#4d6b3e', N: '#3a5430', V: '#2f5a30' };
+const TREE_PALETTE = { O: '#14100e', a: '#4a3b30', b: '#382c24', c: '#271e1a', d: '#171210', M: '#4d6b3e' };
+
+// Scale2x(EPX) 확대: 8x8 같은 작은 도트 아이콘을 두 배 해상도로 부드럽게 늘려 고해상도 느낌을 낸다
+function scale2xMatrix(matrix) {
+  const height = matrix.length, width = matrix[0].length;
+  const get = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? '.' : matrix[y][x]);
+  const rows = Array.from({ length: height * 2 }, () => Array(width * 2).fill('.'));
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const center = get(x, y), up = get(x, y - 1), right = get(x + 1, y), left = get(x - 1, y), down = get(x, y + 1);
+      let topLeft = center, topRight = center, bottomLeft = center, bottomRight = center;
+      if (left === up && left !== down && up !== right) topLeft = up;
+      if (up === right && up !== left && right !== down) topRight = right;
+      if (down === left && down !== right && left !== up) bottomLeft = left;
+      if (right === down && right !== up && down !== left) bottomRight = down;
+      rows[y * 2][x * 2] = topLeft; rows[y * 2][x * 2 + 1] = topRight;
+      rows[y * 2 + 1][x * 2] = bottomLeft; rows[y * 2 + 1][x * 2 + 1] = bottomRight;
+    }
+  }
+  return rows.map((row) => row.join(''));
+}
+function createIconSprite(matrix, palette, scale) {
+  return createSpriteCanvas(scale2xMatrix(matrix), palette, scale);
+}
 
 // 매트릭스를 오프스크린 캔버스에 미리 그려 둔다 (매 프레임 재계산 방지)
 function createSpriteCanvas(matrix, palette, scale) {
@@ -590,27 +1190,13 @@ function createWhiteSilhouette(sprite) {
   return silhouetteCanvas;
 }
 
-// 걷기 프레임: 다리 부분만 좌/우로 번갈아 한 칸 들어 올려 발을 떼는 모습을 만든다
-const PLAYER_LEG_START_ROW = PLAYER_MATRIX.findIndex((row) => row.includes('P')) + 1;
-function createWalkFrame(sprite, liftRightLeg) {
-  const frameCanvas = document.createElement('canvas');
-  frameCanvas.width = sprite.width;
-  frameCanvas.height = sprite.height;
-  const frameCtx = frameCanvas.getContext('2d');
-  const legTop = PLAYER_LEG_START_ROW * SPRITE_SCALE;
-  const halfWidth = sprite.width / 2;
-  const legHeight = sprite.height - legTop;
-  frameCtx.drawImage(sprite, 0, 0, sprite.width, legTop, 0, 0, sprite.width, legTop);
-  frameCtx.drawImage(sprite, 0, legTop, halfWidth, legHeight, 0, legTop - (liftRightLeg ? 0 : SPRITE_SCALE), halfWidth, legHeight);
-  frameCtx.drawImage(sprite, halfWidth, legTop, halfWidth, legHeight, halfWidth, legTop - (liftRightLeg ? SPRITE_SCALE : 0), halfWidth, legHeight);
-  return frameCanvas;
-}
-
-let playerSprite, playerFlashSprite, playerWalkFrames;
+// 아바타(팔레트)가 바뀔 때마다 4개 걷기 프레임 + 소총을 새 팔레트로 다시 만든다
+let playerFrames, playerFlashFrames, rifleSprite;
 function rebuildPlayerSprite() {
-  playerSprite = createSpriteCanvas(PLAYER_MATRIX, AVATAR_PRESETS[avatarIndex].palette, SPRITE_SCALE);
-  playerFlashSprite = createWhiteSilhouette(playerSprite);
-  playerWalkFrames = [createWalkFrame(playerSprite, false), createWalkFrame(playerSprite, true)];
+  const palette = AVATAR_PRESETS[avatarIndex].palette;
+  playerFrames = PLAYER_FRAME_MATRICES.map((matrix) => createSpriteCanvas(matrix, palette, SPRITE_SCALE));
+  playerFlashFrames = playerFrames.map((frame) => createWhiteSilhouette(frame));
+  rifleSprite = createSpriteCanvas(RIFLE_MATRIX, RIFLE_PALETTE, SPRITE_SCALE);
 }
 rebuildPlayerSprite();
 
@@ -618,8 +1204,8 @@ const slimeSprite = createSpriteCanvas(SLIME_MATRIX, SLIME_PALETTE, SPRITE_SCALE
 const slimeFlashSprite = createWhiteSilhouette(slimeSprite);
 const bossSprite = createSpriteCanvas(BOSS_MATRIX, BOSS_PALETTE, SPRITE_SCALE);
 const bossFlashSprite = createWhiteSilhouette(bossSprite);
-const fireballSprite = createSpriteCanvas(FIREBALL_MATRIX, FIREBALL_PALETTE, 3);
-const gemSprite = createSpriteCanvas(GEM_MATRIX, GEM_PALETTE, 3);
+const bulletSprite = createSpriteCanvas(BULLET_MATRIX, BULLET_PALETTE, 2);
+const gemSprite = createIconSprite(GEM_MATRIX, GEM_PALETTE, 1);
 
 const LIGHTNING_PALETTE = { Y: '#e6c35a' };
 const BLADE_ICON_PALETTE = { L: '#e6ecf5', S: '#9aa7c0', G: '#f2c14e', H: '#8a5a2b' };
@@ -631,33 +1217,33 @@ const SPEED_UP_PALETTE = { Y: '#e6c35a' };
 const BOOT_PALETTE = { B: '#c9824a', K: '#4a2f1f' };
 const HEART_PALETTE = { R: '#ff4d5e' };
 
-const grassTiles = GRASS_MATRICES.map((matrix) => createSpriteCanvas(matrix, GRASS_PALETTE, SPRITE_SCALE));
-const roadTile = createSpriteCanvas(BRICK_MATRIX, ROAD_PALETTE, SPRITE_SCALE);
-const wallTile = createSpriteCanvas(BRICK_MATRIX, WALL_PALETTE, SPRITE_SCALE);
-const dirtTiles = DIRT_MATRICES.map((matrix) => createSpriteCanvas(matrix, DIRT_PALETTE, SPRITE_SCALE));
-const flagTile = createSpriteCanvas(SLAB_MATRIX, FLAG_PALETTE, SPRITE_SCALE);
-const tuftSprite = createSpriteCanvas(TUFT_MATRIX, { G: '#5d5a38' }, SPRITE_SCALE);
-const rockSprite = createSpriteCanvas(ROCK_MATRIX, { K: '#5d5a66', L: '#7c7886', M: '#3a3842' }, SPRITE_SCALE);
-const skullSprite = createSpriteCanvas(SKULL_MATRIX, { W: '#aaa493', K: '#1a1612' }, SPRITE_SCALE);
-const mushroomSprite = createSpriteCanvas(MUSHROOM_MATRIX, { P: '#2f8f9c', W: '#9ff0e0', S: '#b8bfae' }, SPRITE_SCALE);
+const grassTiles = [[11, 0], [23, 0], [37, 0.3], [51, 1]].map(([seed, dryness]) => createSpriteCanvas(buildGrassTileMatrix(seed, dryness), GRASS_PALETTE, 1));
+const dirtTiles = [71, 83].map((seed) => createSpriteCanvas(buildDirtTileMatrix(seed), DIRT_PALETTE, 1));
+const flagTiles = [91, 103].map((seed) => createSpriteCanvas(buildFlagTileMatrix(seed), FLAG_PALETTE, 1));
+const roadTile = createSpriteCanvas(buildCobbleTileMatrix(131), ROAD_PALETTE, 1);
+const wallTile = createSpriteCanvas(buildWallTileMatrix(151), WALL_PALETTE, 1);
+const tuftSprite = createIconSprite(TUFT_MATRIX, { G: '#5d5a38' }, 1);
+const rockSprite = createIconSprite(ROCK_MATRIX, { K: '#5d5a66', L: '#7c7886', M: '#3a3842' }, 1);
+const skullSprite = createIconSprite(SKULL_MATRIX, { W: '#aaa493', K: '#1a1612' }, 1);
+const mushroomSprite = createIconSprite(MUSHROOM_MATRIX, { P: '#2f8f9c', W: '#9ff0e0', S: '#b8bfae' }, 1);
 const propSprites = {
-  pillar: createSpriteCanvas(PROP_PILLAR_MATRIX, PROP_PALETTE, SPRITE_SCALE),
-  arch: createSpriteCanvas(PROP_ARCH_MATRIX, PROP_PALETTE, SPRITE_SCALE),
-  tomb: createSpriteCanvas(PROP_TOMB_MATRIX, PROP_PALETTE, SPRITE_SCALE),
-  tree: createSpriteCanvas(PROP_TREE_MATRIX, PROP_PALETTE, SPRITE_SCALE),
-  rubble: createSpriteCanvas(PROP_RUBBLE_MATRIX, PROP_PALETTE, SPRITE_SCALE),
+  pillar: createSpriteCanvas(PROP_PILLAR_MATRIX, PROP_PALETTE, 1),
+  arch: createSpriteCanvas(PROP_ARCH_MATRIX, PROP_PALETTE, 1),
+  tomb: createSpriteCanvas(PROP_TOMB_MATRIX, PROP_PALETTE, 1),
+  tree: createSpriteCanvas(PROP_TREE_MATRIX, TREE_PALETTE, 1),
+  rubble: createSpriteCanvas(PROP_RUBBLE_MATRIX, PROP_PALETTE, 1),
 };
 
-const arrowSprite = createSpriteCanvas(ARROW_MATRIX, ARROW_PALETTE, 3);
-const bombSprite = createSpriteCanvas(BOMB_MATRIX, BOMB_PALETTE, 3);
-const bladeOrbitSprite = createSpriteCanvas(BLADE_ORBIT_MATRIX, BLADE_ORBIT_PALETTE, 3);
-const heartSprite = createSpriteCanvas(HEART_MATRIX, HEART_PALETTE, 2);
+const arrowSprite = createIconSprite(ARROW_MATRIX, ARROW_PALETTE, 2);
+const bombSprite = createIconSprite(BOMB_MATRIX, BOMB_PALETTE, 2);
+const bladeOrbitSprite = createIconSprite(BLADE_ORBIT_MATRIX, BLADE_ORBIT_PALETTE, 2);
+const heartSprite = createIconSprite(HEART_MATRIX, HEART_PALETTE, 1);
 
 // 아이템 정의: 적이 낮은 확률로 떨어뜨리고, 주우면 즉시 효과가 발동한다
 const ITEM_DEFS = {
-  heal:   { name: '회복 물약', sprite: createSpriteCanvas(POTION_MATRIX, POTION_PALETTE, 3), glow: '255, 106, 122' },
-  magnet: { name: '자석',     sprite: createSpriteCanvas(MAGNET_MATRIX, MAGNET_PALETTE, 3), glow: '127, 182, 255' },
-  flash:  { name: '섬광탄',   sprite: createSpriteCanvas(FLASH_MATRIX, FLASH_PALETTE, 3), glow: '255, 225, 77' },
+  heal:   { name: '회복 물약', sprite: createIconSprite(POTION_MATRIX, POTION_PALETTE, 2), glow: '255, 106, 122' },
+  magnet: { name: '자석',     sprite: createIconSprite(MAGNET_MATRIX, MAGNET_PALETTE, 2), glow: '127, 182, 255' },
+  flash:  { name: '섬광탄',   sprite: createIconSprite(FLASH_MATRIX, FLASH_PALETTE, 2), glow: '255, 225, 77' },
 };
 
 // ===================================================================
@@ -730,15 +1316,92 @@ function drawText(text, x, y, size = 16, color = '#ffffff', align = 'left', base
 }
 
 // 도트 느낌의 패널 (바깥 윤곽선 + 테두리 + 안쪽 + 윗면 하이라이트)
-function drawPanel(x, y, width, height, fillColor = '#18151d', borderColor = '#7a6a45', highlightColor = '#2a2430') {
-  ctx.fillStyle = '#0c0814';
-  ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
+// 색을 밝게(+) 또는 어둡게(-) 만든다. amount: -1 ~ 1, 입력은 '#rrggbb'
+function adjustColor(hex, amount) {
+  const value = parseInt(hex.slice(1), 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+    .map((channel) => Math.round(amount >= 0 ? channel + (255 - channel) * amount : channel * (1 + amount)));
+  return `rgb(${channels.join(',')})`;
+}
+// 패널 안쪽에 깔리는 미세한 질감(작은 점) 패턴
+const panelTexture = (() => {
+  const textureCanvas = document.createElement('canvas');
+  textureCanvas.width = textureCanvas.height = 8;
+  const textureCtx = textureCanvas.getContext('2d');
+  textureCtx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+  textureCtx.fillRect(1, 1, 1, 1);
+  textureCtx.fillRect(5, 4, 1, 1);
+  textureCtx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+  textureCtx.fillRect(3, 6, 1, 1);
+  textureCtx.fillRect(7, 2, 1, 1);
+  return textureCanvas;
+})();
+let panelTexturePattern = null;
+
+// 장식 프레임 패널: 그림자 + 윤곽 + 입체 테두리 + 안쪽 그라데이션 + 질감 + 모서리 리벳
+function drawPanel(x, y, width, height, fillColor = '#1b1822', borderColor = '#a8843c') {
+  const light = adjustColor(borderColor, 0.4), dark = adjustColor(borderColor, -0.5);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.fillRect(x + 3, y + 4, width, height);
+  ctx.fillStyle = '#08060d';
+  ctx.fillRect(x - 1, y - 1, width + 2, height + 2);
   ctx.fillStyle = borderColor;
   ctx.fillRect(x, y, width, height);
-  ctx.fillStyle = fillColor;
-  ctx.fillRect(x + 2, y + 2, width - 4, height - 4);
-  ctx.fillStyle = highlightColor;
-  ctx.fillRect(x + 2, y + 2, width - 4, 3);
+  ctx.fillStyle = light;
+  ctx.fillRect(x, y, width, 1);
+  ctx.fillRect(x, y, 1, height);
+  ctx.fillStyle = dark;
+  ctx.fillRect(x, y + height - 1, width, 1);
+  ctx.fillRect(x + width - 1, y, 1, height);
+  ctx.fillStyle = '#08060d';
+  ctx.fillRect(x + 4, y + 4, width - 8, height - 8);
+  const innerX = x + 5, innerY = y + 5, innerWidth = width - 10, innerHeight = height - 10;
+  [adjustColor(fillColor, 0.14), adjustColor(fillColor, 0.05), fillColor, adjustColor(fillColor, -0.18)].forEach((color, index) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(innerX, innerY + Math.floor(innerHeight * index / 4), innerWidth, Math.ceil(innerHeight / 4));
+  });
+  if (!panelTexturePattern) panelTexturePattern = ctx.createPattern(panelTexture, 'repeat');
+  ctx.fillStyle = panelTexturePattern;
+  ctx.fillRect(innerX, innerY, innerWidth, innerHeight);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+  ctx.fillRect(innerX, innerY, innerWidth, 1);
+  [[x + 1, y + 1], [x + width - 4, y + 1], [x + 1, y + height - 4], [x + width - 4, y + height - 4]].forEach(([rivetX, rivetY]) => {
+    ctx.fillStyle = light;
+    ctx.fillRect(rivetX, rivetY, 3, 3);
+    ctx.fillStyle = dark;
+    ctx.fillRect(rivetX + 2, rivetY + 2, 1, 1);
+  });
+}
+
+// 입체감 있는 게이지: 틀 + 본색 + 윗면 광택 + 아랫면 그림자 + 눈금
+function drawBar(x, y, width, height, ratio, baseColor, lightColor, darkColor, segmentCount = 10) {
+  ctx.fillStyle = '#08060d';
+  ctx.fillRect(x - 3, y - 3, width + 6, height + 6);
+  ctx.fillStyle = '#5a4824';
+  ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
+  ctx.fillStyle = '#14101a';
+  ctx.fillRect(x - 1, y - 1, width + 2, height + 2);
+  ctx.fillStyle = '#1d1826';
+  ctx.fillRect(x, y, width, height);
+  const fillWidth = Math.round(width * clamp(ratio, 0, 1));
+  if (fillWidth > 0) {
+    const lightHeight = Math.max(2, Math.round(height * 0.3)), darkHeight = Math.max(2, Math.round(height * 0.25));
+    ctx.fillStyle = baseColor;
+    ctx.fillRect(x, y, fillWidth, height);
+    ctx.fillStyle = lightColor;
+    ctx.fillRect(x, y, fillWidth, lightHeight);
+    ctx.fillStyle = darkColor;
+    ctx.fillRect(x, y + height - darkHeight, fillWidth, darkHeight);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.fillRect(x + 1, y + 1, Math.max(0, fillWidth - 2), 1);
+  }
+  ctx.fillStyle = 'rgba(8, 6, 13, 0.5)';
+  for (let i = 1; i < segmentCount; i++) ctx.fillRect(x + Math.round(width * i / segmentCount), y, 1, height);
+}
+
+function formatTime(seconds) {
+  const total = Math.floor(seconds);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
 // ===================================================================
@@ -851,8 +1514,8 @@ const SKILLS = [
 ];
 // 아이콘 스프라이트를 슬롯(x4)과 카드(x6) 크기로 미리 만들어 둔다
 SKILLS.forEach((skill) => {
-  skill.iconSmall = createSpriteCanvas(skill.iconMatrix, skill.iconPalette, 4);
-  skill.iconLarge = createSpriteCanvas(skill.iconMatrix, skill.iconPalette, 6);
+  skill.iconSmall = createIconSprite(skill.iconMatrix, skill.iconPalette, 3);
+  skill.iconLarge = createIconSprite(skill.iconMatrix, skill.iconPalette, 4);
 });
 
 // 능력치 업그레이드 (스킬 카드와 함께 레벨업 선택지에 섞여 나옴)
@@ -861,14 +1524,14 @@ const STAT_UPGRADES = [
     iconMatrix: SPEED_UP_MATRIX, iconPalette: SPEED_UP_PALETTE,
     apply: () => { playerStats.fireInterval *= 0.85; } },
   { id: 'power', name: '묵직한 한 방', lines: ['공격력 +10', '(스킬 피해도 같이 증가)'],
-    iconMatrix: FIREBALL_MATRIX, iconPalette: FIREBALL_PALETTE,
+    iconMatrix: AMMO_MATRIX, iconPalette: AMMO_PALETTE,
     apply: () => { playerStats.fireballDamage += 10; } },
   { id: 'move', name: '가벼운 발걸음', lines: ['이동속도 15% 증가'],
     iconMatrix: BOOT_MATRIX, iconPalette: BOOT_PALETTE,
     apply: () => { playerStats.moveSpeed *= 1.15; } },
 ];
 STAT_UPGRADES.forEach((upgrade) => {
-  upgrade.iconLarge = createSpriteCanvas(upgrade.iconMatrix, upgrade.iconPalette, 6);
+  upgrade.iconLarge = createIconSprite(upgrade.iconMatrix, upgrade.iconPalette, 4);
 });
 
 const CARD_WIDTH = 230, CARD_HEIGHT = 300, CARD_GAP = 24, CARD_TOP = 170;
@@ -1028,9 +1691,9 @@ function canPlay(soundName, minGapSeconds) {
 
 function playShootSound() {
   if (!canPlay('shoot', 0.05)) return;
-  playNoise({ duration: 0.16, volume: 0.16, filterType: 'bandpass', filterStart: 500, filterEnd: 2600 });
-  playTone({ startFreq: 720, endFreq: 240, duration: 0.12, type: 'square', volume: 0.04 });
-  playTone({ startFreq: 110, endFreq: 60, duration: 0.12, type: 'sine', volume: 0.3 });
+  playNoise({ duration: 0.09, volume: 0.45, filterType: 'highpass', filterStart: 1400, filterEnd: 5200 });   // 총성의 '타앙'
+  playNoise({ duration: 0.2, volume: 0.22, filterType: 'lowpass', filterStart: 2600, filterEnd: 200, reverb: 0.25 });
+  playTone({ startFreq: 140, endFreq: 48, duration: 0.16, type: 'sine', volume: 0.55 });
 }
 
 // 타격음: 묵직한 서브베이스 "쿵" + 노이즈 "퍽" + 날카로운 "딱"
@@ -1171,6 +1834,7 @@ let isLevelUpPending, hoveredCardIndex, upgradeChoices;
 let survivalTime, spawnTimer, spawnInterval, fireTimer;
 let isGameOver;
 let hitStopTimer = 0, hitStopCooldown = 0, shakePower = 0, hurtFlashTimer = 0, zoomPunch = 0, screenFlash = 0;
+let rifleKick = 0;
 let comboCount = 0, comboTimer = 0, comboPop = 0, bladeAngle = 0;
 let storyCharCount = 0;
 const camera = { x: 0, y: 0 };
@@ -1179,7 +1843,7 @@ const pressedKeys = new Set();
 function resetGame() {
   player = {
     x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2,
-    hp: PLAYER_MAX_HP, invincibleTimer: 0, facingLeft: false, walkTimer: 0,
+    hp: PLAYER_MAX_HP, invincibleTimer: 0, facingLeft: false, walkTimer: 0, aimAngle: 0,
     skills: Array(SKILL_SLOT_COUNT).fill(null), // { id, level, cooldownTimer, cooldownDuration }
   };
   playerStats = {
@@ -1476,11 +2140,22 @@ function updatePlayer(deltaTime) {
   if (length > 0) {
     player.x += (moveX / length) * playerStats.moveSpeed * deltaTime;
     player.y += (moveY / length) * playerStats.moveSpeed * deltaTime;
-    if (moveX !== 0) player.facingLeft = moveX < 0;
     player.walkTimer += deltaTime;
   } else {
     player.walkTimer = 0;
   }
+  // 조준: 가장 가까운 적을 향하고, 적이 없으면 이동 방향을 본다. 바라보는 방향도 조준 방향을 따른다.
+  const aimTarget = findNearestEnemy();
+  let targetAngle = player.aimAngle;
+  if (aimTarget) targetAngle = Math.atan2(aimTarget.y - player.y, aimTarget.x - player.x);
+  else if (length > 0) targetAngle = Math.atan2(moveY, moveX);
+  let angleDifference = targetAngle - player.aimAngle;
+  while (angleDifference > Math.PI) angleDifference -= Math.PI * 2;
+  while (angleDifference < -Math.PI) angleDifference += Math.PI * 2;
+  player.aimAngle += angleDifference * Math.min(1, deltaTime * 20);
+  player.facingLeft = Math.cos(player.aimAngle) < 0;
+  rifleKick = Math.max(0, rifleKick - deltaTime * 9);
+
   const wallEdge = WALL_THICKNESS_TILES * TILE_SIZE + PLAYER_HALF_SIZE;
   player.x = clamp(player.x, wallEdge, WORLD_WIDTH - wallEdge);
   player.y = clamp(player.y, wallEdge, WORLD_HEIGHT - wallEdge);
@@ -1738,26 +2413,54 @@ function findNearestEnemy(range = AUTO_TARGET_RANGE) {
   return nearest;
 }
 
-// 기본 공격: 가장 가까운 적에게 파이어볼 자동 발사
+// ----- 소총 위치 계산 (조준 방향으로 회전, 왼쪽을 볼 때는 위아래를 뒤집어 총이 뒤집히지 않게 함) -----
+function getRiflePivot() {
+  const frameIndex = player.walkTimer > 0 ? Math.floor(player.walkTimer * 9) % 4 : 0;
+  const bob = frameIndex % 2 === 1 ? -1 : 0;
+  return {
+    x: player.x + (player.facingLeft ? -4 : 4) - Math.cos(player.aimAngle) * rifleKick * 4,
+    y: player.y + 14 + bob - Math.sin(player.aimAngle) * rifleKick * 4,
+  };
+}
+function getMuzzlePosition() {
+  const pivot = getRiflePivot();
+  const flip = Math.cos(player.aimAngle) < 0 ? -1 : 1;
+  const localX = RIFLE_MUZZLE_X - RIFLE_PIVOT_X;
+  const localY = (RIFLE_MUZZLE_Y - RIFLE_PIVOT_Y) * flip;
+  const cosAngle = Math.cos(player.aimAngle), sinAngle = Math.sin(player.aimAngle);
+  return { x: pivot.x + localX * cosAngle - localY * sinAngle, y: pivot.y + localX * sinAngle + localY * cosAngle };
+}
+function drawRifle() {
+  const pivot = getRiflePivot();
+  ctx.save();
+  ctx.translate(Math.round(pivot.x), Math.round(pivot.y));
+  ctx.rotate(player.aimAngle);
+  if (Math.cos(player.aimAngle) < 0) ctx.scale(1, -1);
+  ctx.drawImage(rifleSprite, -RIFLE_PIVOT_X, -RIFLE_PIVOT_Y);
+  ctx.restore();
+}
+
+// 기본 공격: 가장 가까운 적에게 소총 자동 사격
 function updateWeapon(deltaTime) {
   fireTimer -= deltaTime;
   if (fireTimer > 0) return;
   const target = findNearestEnemy();
   if (!target) return;
 
-  const dx = target.x - player.x;
-  const dy = target.y - player.y;
-  const distance = Math.hypot(dx, dy) || 1;
+  const muzzle = getMuzzlePosition();
+  const angle = Math.atan2(target.y - muzzle.y, target.x - muzzle.x);
   projectiles.push({
-    kind: 'fireball', x: player.x, y: player.y,
-    velocityX: (dx / distance) * FIREBALL_SPEED,
-    velocityY: (dy / distance) * FIREBALL_SPEED,
+    kind: 'bullet', x: muzzle.x, y: muzzle.y, angle,
+    velocityX: Math.cos(angle) * FIREBALL_SPEED,
+    velocityY: Math.sin(angle) * FIREBALL_SPEED,
     damage: playerStats.fireballDamage,
     traveled: 0, pierceLeft: 0, hitEnemies: new Set(),
   });
   fireTimer = playerStats.fireInterval;
+  rifleKick = 1;
   playShootSound();
-  spawnParticles(player.x + (dx / distance) * 14, player.y + (dy / distance) * 14, 8, ['#ffb627', '#fff6c8'], 60, 200, 0.3, 2);
+  effects.push({ type: 'muzzle', x: muzzle.x, y: muzzle.y, angle, age: 0, life: 0.09 });
+  spawnParticles(muzzle.x, muzzle.y, 7, ['#ffd27a', '#fff6c8', '#ff9a3a'], 90, 300, 0.25, 2);
 }
 
 // ===== 타격 처리 (모든 공격이 공통으로 사용) =====
@@ -1775,7 +2478,7 @@ function damageEnemy(enemy, baseDamage, hit) {
   enemy.knockbackY = hit.dirY * knockback;
 
   damageTexts.push({
-    x: enemy.x + (Math.random() - 0.5) * 16, y: enemy.y - (enemy.isBoss ? 80 : 30),
+    x: enemy.x + (Math.random() - 0.5) * 16, y: enemy.y - (enemy.isBoss ? 92 : 30),
     driftX: (Math.random() - 0.5) * 40,
     text: isCritical ? `${damage}!` : String(damage), isCritical, age: 0,
   });
@@ -2160,7 +2863,7 @@ function drawGround(cameraX, cameraY) {
       const zone = getZone(tileX, tileY);
       const roll = tileHash(tileX, tileY, 1);
       let tile;
-      if (zone === 'ruins') tile = roll < 0.62 ? flagTile : grassTiles[Math.floor(roll * 97) % grassTiles.length];
+      if (zone === 'ruins') tile = roll < 0.62 ? flagTiles[Math.floor(roll * 97) % flagTiles.length] : grassTiles[Math.floor(roll * 97) % grassTiles.length];
       else if (zone === 'dirt') tile = roll < 0.8 ? dirtTiles[Math.floor(roll * 97) % dirtTiles.length] : grassTiles[Math.floor(roll * 97) % grassTiles.length];
       else tile = grassTiles[Math.floor(roll * grassTiles.length)];
       ctx.drawImage(tile, drawX, drawY);
@@ -2316,7 +3019,7 @@ function drawRotatedSprite(sprite, x, y, angle) {
 
 // 걷기 애니메이션: 2프레임 단위로 스프라이트를 위아래로 한 칸(2px) 흔든다
 function getWalkOffset(animationClock) {
-  return Math.floor(animationClock) % 2 === 0 ? 0 : -SPRITE_SCALE;
+  return Math.floor(animationClock) % 2 === 0 ? 0 : -WALK_BOB;
 }
 
 function drawDamageTexts() {
@@ -2392,6 +3095,16 @@ function drawEffects() {
       ctx.beginPath();
       ctx.arc(effect.x, effect.y, Math.max(0, radius - 8), 0, Math.PI * 2);
       ctx.stroke();
+    } else if (effect.type === 'muzzle') { // 총구 화염
+      ctx.save();
+      ctx.translate(effect.x, effect.y);
+      ctx.rotate(effect.angle);
+      ctx.globalAlpha = 1 - progress * 0.6;
+      ctx.fillStyle = '#ff9a3a';
+      ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(14, -9); ctx.lineTo(38, 0); ctx.lineTo(14, 9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(12, -5); ctx.lineTo(26, 0); ctx.lineTo(12, 5); ctx.closePath(); ctx.fill();
+      ctx.restore();
     } else if (effect.type === 'explosion') {
       const radius = effect.maxRadius * Math.min(1, progress * 3);
       ctx.globalAlpha = (1 - progress) * 0.8;
@@ -2482,13 +3195,16 @@ function drawWorld() {
   const isBlinkHidden = player.invincibleTimer > 0 && Math.floor(player.invincibleTimer * 20) % 2 === 0;
   if (!isBlinkHidden) {
     drawables.push({
-      footY: player.y + 36,
+      footY: player.y + playerFrames[0].height / 2,
       draw: () => {
+        const footY = player.y + playerFrames[0].height / 2;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'; // 발밑 그림자
-        ctx.fillRect(Math.round(player.x - 16), Math.round(player.y + 32), 32, 7);
-        let sprite = player.walkTimer > 0 ? playerWalkFrames[Math.floor(player.walkTimer * 10) % 2] : playerSprite;
-        if (player.invincibleTimer > HIT_INVINCIBLE_TIME - 0.1) sprite = playerFlashSprite;
-        drawSprite(sprite, player.x, player.y + getWalkOffset(player.walkTimer * 10), player.facingLeft);
+        ctx.fillRect(Math.round(player.x - 18), Math.round(footY - 6), 36, 8);
+        const frameIndex = player.walkTimer > 0 ? Math.floor(player.walkTimer * 9) % 4 : 0;
+        const isFlashing = player.invincibleTimer > HIT_INVINCIBLE_TIME - 0.1;
+        const sprite = (isFlashing ? playerFlashFrames : playerFrames)[frameIndex];
+        drawSprite(sprite, player.x, player.y + (frameIndex % 2 === 1 ? -1 : 0), player.facingLeft);
+        drawRifle();
       },
     });
   }
@@ -2498,7 +3214,7 @@ function drawWorld() {
   for (const blade of activeBlades) drawRotatedSprite(bladeOrbitSprite, blade.x, blade.y, blade.angle);
   for (const projectile of projectiles) {
     if (projectile.kind === 'arrow') drawRotatedSprite(arrowSprite, projectile.x, projectile.y, projectile.angle);
-    else drawSprite(fireballSprite, projectile.x, projectile.y);
+    else drawRotatedSprite(bulletSprite, projectile.x, projectile.y, projectile.angle);
   }
   for (const bomb of bombs) { // 포물선으로 날아가는 폭탄 + 착탄 예고 표시
     const t = bomb.age / bomb.flightTime;
@@ -2519,113 +3235,109 @@ function drawWorld() {
 
 function drawMinimap() {
   const mapWidth = 144, mapHeight = 108;
-  const mapX = CANVAS_WIDTH - mapWidth - 12, mapY = CANVAS_HEIGHT - mapHeight - 12;
+  const mapX = CANVAS_WIDTH - mapWidth - 22, mapY = CANVAS_HEIGHT - mapHeight - 22;
   const scaleX = mapWidth / WORLD_WIDTH, scaleY = mapHeight / WORLD_HEIGHT;
 
-  ctx.fillStyle = '#0c0814';
-  ctx.fillRect(mapX - 4, mapY - 4, mapWidth + 8, mapHeight + 8);
-  ctx.fillStyle = '#7a6a45';
-  ctx.fillRect(mapX - 2, mapY - 2, mapWidth + 4, mapHeight + 4);
-  ctx.fillStyle = '#2e3a2a';
+  drawPanel(mapX - 8, mapY - 8, mapWidth + 16, mapHeight + 16, '#0e0c13', '#7a6a45');
+  ctx.fillStyle = '#2b3427';
   ctx.fillRect(mapX, mapY, mapWidth, mapHeight);
-  ctx.fillStyle = '#5c5961';
+  ctx.fillStyle = '#5a5760';
   ctx.fillRect(mapX + ROAD_TILE_X[0] * TILE_SIZE * scaleX, mapY, (ROAD_TILE_X[1] - ROAD_TILE_X[0] + 1) * TILE_SIZE * scaleX, mapHeight);
   ctx.fillRect(mapX, mapY + ROAD_TILE_Y[0] * TILE_SIZE * scaleY, mapWidth, (ROAD_TILE_Y[1] - ROAD_TILE_Y[0] + 1) * TILE_SIZE * scaleY);
-  ctx.fillStyle = '#ff5a5a';
-  for (const enemy of enemies) ctx.fillRect(Math.round(mapX + enemy.x * scaleX), Math.round(mapY + enemy.y * scaleY), 2, 2);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+  for (const enemy of enemies) {
+    ctx.fillStyle = enemy.isBoss ? '#b98cff' : '#e04a4a';
+    const dotSize = enemy.isBoss ? 5 : 2;
+    ctx.fillRect(Math.round(mapX + enemy.x * scaleX) - Math.floor(dotSize / 2), Math.round(mapY + enemy.y * scaleY) - Math.floor(dotSize / 2), dotSize, dotSize);
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(Math.round(mapX + camera.x * scaleX) + 0.5, Math.round(mapY + camera.y * scaleY) + 0.5,
-                 CANVAS_WIDTH * scaleX, CANVAS_HEIGHT * scaleY);
+  ctx.strokeRect(Math.round(mapX + camera.x * scaleX) + 0.5, Math.round(mapY + camera.y * scaleY) + 0.5, CANVAS_WIDTH * scaleX, CANVAS_HEIGHT * scaleY);
+  ctx.fillStyle = '#08060d';
+  ctx.fillRect(Math.round(mapX + player.x * scaleX) - 3, Math.round(mapY + player.y * scaleY) - 3, 6, 6);
   ctx.fillStyle = '#e6c35a';
-  ctx.fillRect(Math.round(mapX + player.x * scaleX) - 1, Math.round(mapY + player.y * scaleY) - 1, 4, 4);
+  ctx.fillRect(Math.round(mapX + player.x * scaleX) - 2, Math.round(mapY + player.y * scaleY) - 2, 4, 4);
 }
 
 function drawSkillSlots() {
-  const slotSize = 56, gap = 10;
+  const slotSize = 64, gap = 12;
   const totalWidth = SKILL_SLOT_COUNT * slotSize + (SKILL_SLOT_COUNT - 1) * gap;
   const startX = (CANVAS_WIDTH - totalWidth) / 2;
   const slotY = CANVAS_HEIGHT - slotSize - 16;
 
   player.skills.forEach((slot, index) => {
     const slotX = startX + index * (slotSize + gap);
-    drawPanel(slotX, slotY, slotSize, slotSize, '#18151d', slot ? '#c9a24a' : '#3a3340');
+    drawPanel(slotX, slotY, slotSize, slotSize, '#13111a', slot ? '#c9a24a' : '#5a4a2a');
     if (!slot) {
-      drawText('빈 슬롯', slotX + slotSize / 2, slotY + slotSize / 2, 14, '#5a5446', 'center');
+      drawText('빈 칸', slotX + slotSize / 2, slotY + slotSize / 2, 13, '#5a5446', 'center');
       return;
     }
     const skill = getSkillById(slot.id);
-    ctx.drawImage(skill.iconSmall, slotX + (slotSize - skill.iconSmall.width) / 2, slotY + (slotSize - skill.iconSmall.height) / 2 - 2);
+    ctx.drawImage(skill.iconSmall, Math.round(slotX + (slotSize - skill.iconSmall.width) / 2), Math.round(slotY + (slotSize - skill.iconSmall.height) / 2 - 3));
     // 쿨타임이 남은 만큼 위에서부터 어둡게 덮는다
     if (!skill.isContinuous && slot.cooldownTimer > 0 && slot.cooldownDuration > 0) {
       const remainingRatio = clamp(slot.cooldownTimer / slot.cooldownDuration, 0, 1);
       ctx.fillStyle = 'rgba(8, 4, 20, 0.7)';
-      ctx.fillRect(slotX + 2, slotY + 5, slotSize - 4, Math.round((slotSize - 7) * remainingRatio));
+      ctx.fillRect(slotX + 5, slotY + 5, slotSize - 10, Math.round((slotSize - 10) * remainingRatio));
     }
-    // 레벨 칸
-    for (let i = 0; i < MAX_SKILL_LEVEL; i++) {
-      ctx.fillStyle = i < slot.level ? '#e6c35a' : '#3a3340';
-      ctx.fillRect(slotX + 6 + i * 9, slotY + slotSize - 8, 6, 4);
+    for (let i = 0; i < MAX_SKILL_LEVEL; i++) { // 레벨 표시 (작은 마름모 칸)
+      const pipX = slotX + 10 + i * 10, pipY = slotY + slotSize - 13;
+      ctx.fillStyle = '#08060d';
+      ctx.fillRect(pipX - 1, pipY - 1, 8, 6);
+      ctx.fillStyle = i < slot.level ? '#e6c35a' : '#2c2638';
+      ctx.fillRect(pipX, pipY, 6, 4);
     }
   });
 }
 
 function drawHud() {
-  // 화면 최상단 경험치 바 (눈금 포함)
-  const expBarHeight = 14;
-  ctx.fillStyle = '#0c0814';
+  // ===== 경험치 바 (화면 최상단, 금색 테두리선) =====
+  const expBarHeight = 16;
+  const expWidth = Math.round(CANVAS_WIDTH * clamp(currentExp / expToNextLevel, 0, 1));
+  ctx.fillStyle = '#08060d';
   ctx.fillRect(0, 0, CANVAS_WIDTH, expBarHeight + 2);
-  ctx.fillStyle = '#1d1a3a';
+  ctx.fillStyle = '#1a1626';
   ctx.fillRect(0, 0, CANVAS_WIDTH, expBarHeight);
-  ctx.fillStyle = '#5d9ab5';
-  ctx.fillRect(0, 0, Math.round(CANVAS_WIDTH * (currentExp / expToNextLevel)), expBarHeight);
-  ctx.fillStyle = '#a8d0e0';
-  ctx.fillRect(0, 0, Math.round(CANVAS_WIDTH * (currentExp / expToNextLevel)), 3);
-  ctx.fillStyle = 'rgba(12, 8, 20, 0.55)';
-  for (let x = 40; x < CANVAS_WIDTH; x += 40) ctx.fillRect(x, 0, 2, expBarHeight);
-  drawText(`LV ${level}`, CANVAS_WIDTH / 2, 8, 13, '#ffffff', 'center');
+  ctx.fillStyle = '#4f8fae';
+  ctx.fillRect(0, 0, expWidth, expBarHeight);
+  ctx.fillStyle = '#86c4de';
+  ctx.fillRect(0, 1, expWidth, 4);
+  ctx.fillStyle = '#2f5f7a';
+  ctx.fillRect(0, expBarHeight - 4, expWidth, 4);
+  ctx.fillStyle = 'rgba(8, 6, 13, 0.55)';
+  for (let x = 40; x < CANVAS_WIDTH; x += 40) ctx.fillRect(x, 0, 1, expBarHeight);
+  ctx.fillStyle = '#a8843c';
+  ctx.fillRect(0, expBarHeight, CANVAS_WIDTH, 1);
+  drawPanel(CANVAS_WIDTH / 2 - 44, 9, 88, 30, '#1b1822', '#a8843c');
+  drawText(`LV ${level}`, CANVAS_WIDTH / 2, 24, 17, '#f0d58a', 'center');
 
-  // 체력: 하트 + 도트 체력바
-  const barX = 44, barY = 28, barWidth = 190, barHeight = 18;
-  ctx.drawImage(heartSprite, 18, barY + 1);
-  ctx.fillStyle = '#0c0814';
-  ctx.fillRect(barX - 3, barY - 3, barWidth + 6, barHeight + 6);
-  ctx.fillStyle = '#2a0f18';
-  ctx.fillRect(barX, barY, barWidth, barHeight);
-  const hpWidth = Math.round(barWidth * (player.hp / PLAYER_MAX_HP));
-  ctx.fillStyle = '#a8283a';
-  ctx.fillRect(barX, barY, hpWidth, barHeight);
-  ctx.fillStyle = '#d4606e';
-  ctx.fillRect(barX, barY, hpWidth, 4);
-  ctx.fillStyle = 'rgba(12, 8, 20, 0.5)';
-  for (let x = barX + 19; x < barX + barWidth; x += 19) ctx.fillRect(x, barY, 2, barHeight);
-  drawText(`${player.hp} / ${PLAYER_MAX_HP}`, barX + barWidth / 2, barY + barHeight / 2, 14, '#ffffff', 'center');
+  // ===== 체력: 하트 메달 + 입체 게이지 =====
+  drawPanel(10, 26, 276, 70);
+  ctx.fillStyle = '#08060d';
+  ctx.beginPath(); ctx.arc(42, 60, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#a8843c';
+  ctx.beginPath(); ctx.arc(42, 60, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2a1218';
+  ctx.beginPath(); ctx.arc(42, 60, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(heartSprite, Math.round(42 - heartSprite.width / 2), Math.round(60 - heartSprite.height / 2));
+  drawBar(72, 40, 200, 20, player.hp / PLAYER_MAX_HP, '#b02a3e', '#e05a6e', '#6e1424', 10);
+  drawText(`${player.hp} / ${PLAYER_MAX_HP}`, 172, 50, 14, '#ffffff', 'center');
+  drawText(`${currentEra.name} · ${currentEra.id}시대    처치 ${killCount}`, 74, 80, 13, '#cfc6ae');
 
-  drawText(`${currentEra.name} · ${currentEra.id}시대`, 18, 66, 14, '#d8c48a');
-  drawText(`처치 ${killCount}`, 18, 86, 14, '#b8b4a8');
-
-  // 생존 시간
-  drawText(`${Math.floor(survivalTime)}초`, CANVAS_WIDTH - 18, 36, 28, '#ffffff', 'right');
+  // ===== 생존 시간 =====
+  drawPanel(CANVAS_WIDTH - 134, 26, 124, 44);
+  drawText(formatTime(survivalTime), CANVAS_WIDTH - 72, 49, 26, '#ffffff', 'center');
 
   // 콤보: 연속 처치 시 커지는 숫자
   if (comboCount >= 2) {
     const comboSize = 21 + Math.round(comboPop * 14 / 7) * 7;
-    drawText(`${comboCount}콤보`, CANVAS_WIDTH - 18, 76, comboSize, comboCount >= 10 ? '#ff8a3d' : '#e6c35a', 'right', 'middle', '#3a1400');
+    drawText(`${comboCount}콤보`, CANVAS_WIDTH - 18, 96, comboSize, comboCount >= 10 ? '#ff8a3d' : '#e6c35a', 'right', 'middle', '#3a1400');
   }
 
   const boss = enemies.find((enemy) => enemy.isBoss);
   if (boss) { // 보스 체력바
-    const bossBarX = 270, bossBarY = 26, bossBarWidth = 260, bossBarHeight = 14;
-    ctx.fillStyle = '#0c0814';
-    ctx.fillRect(bossBarX - 3, bossBarY - 3, bossBarWidth + 6, bossBarHeight + 6);
-    ctx.fillStyle = '#3d1a1a';
-    ctx.fillRect(bossBarX, bossBarY, bossBarWidth, bossBarHeight);
-    const bossHpWidth = Math.round(bossBarWidth * clamp(boss.hp / boss.maxHp, 0, 1));
-    ctx.fillStyle = '#7a3ad6';
-    ctx.fillRect(bossBarX, bossBarY, bossHpWidth, bossBarHeight);
-    ctx.fillStyle = '#b98cff';
-    ctx.fillRect(bossBarX, bossBarY, bossHpWidth, 3);
-    drawText('슬라임 킹', CANVAS_WIDTH / 2, bossBarY + bossBarHeight + 16, 16, '#ffd23f', 'center');
+    drawPanel(CANVAS_WIDTH / 2 - 170, 46, 340, 52, '#1c1426', '#8a6a9a');
+    drawText('슬라임 킹', CANVAS_WIDTH / 2, 62, 15, '#ffd23f', 'center');
+    drawBar(CANVAS_WIDTH / 2 - 150, 74, 300, 12, boss.hp / boss.maxHp, '#7a3ad6', '#b98cff', '#4a1f8a', 20);
   }
   drawText(isMuted ? 'M 소리 꺼짐 · ESC 설정' : 'M 소리 · ESC 설정', 18, CANVAS_HEIGHT - 22, 13, '#8a8678');
   drawSkillSlots();
@@ -2665,27 +3377,43 @@ function getUpgradeCardInfo(card) {
 }
 
 function drawLevelUpMenu() {
-  ctx.fillStyle = 'rgba(6, 3, 16, 0.78)';
+  ctx.fillStyle = 'rgba(6, 3, 16, 0.8)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawText('LEVEL UP', CANVAS_WIDTH / 2, 82, 56, '#e6c35a', 'center', 'middle', '#5a2a00');
-  drawText(`Lv ${level} · 하나 골라라 (클릭 / 1 2 3)`, CANVAS_WIDTH / 2, 132, 15, '#b8b4a8', 'center');
+  drawText('LEVEL UP', CANVAS_WIDTH / 2, 80, 56, '#e6c35a', 'center', 'middle', '#3a2200');
+  ctx.fillStyle = '#a8843c'; // 제목 아래 장식 줄과 마름모
+  ctx.fillRect(CANVAS_WIDTH / 2 - 150, 118, 300, 2);
+  ctx.save(); ctx.translate(CANVAS_WIDTH / 2, 119); ctx.rotate(Math.PI / 4); ctx.fillRect(-4, -4, 8, 8); ctx.restore();
+  drawText(`Lv ${level} · 하나 골라라 (클릭 / 1 2 3)`, CANVAS_WIDTH / 2, 140, 15, '#b8b4a8', 'center');
 
   upgradeChoices.forEach((card, index) => {
     const info = getUpgradeCardInfo(card);
     const cardX = getCardX(index);
     const isHovered = index === hoveredCardIndex;
-    const lift = isHovered ? -6 : 0;
-    drawPanel(cardX, CARD_TOP + lift, CARD_WIDTH, CARD_HEIGHT,
-      isHovered ? '#2c2833' : '#18151d', isHovered ? '#e6c35a' : '#7a6a45', isHovered ? '#3a3340' : '#2a2430');
-
+    const top = CARD_TOP + (isHovered ? -8 : 0);
     const centerX = cardX + CARD_WIDTH / 2;
-    drawText(String(index + 1), cardX + 20, CARD_TOP + lift + 24, 22, '#e6c35a', 'center');
-    drawText(info.label, cardX + CARD_WIDTH - 14, CARD_TOP + lift + 24, 14, info.labelColor, 'right');
-    ctx.drawImage(info.icon, Math.round(centerX - info.icon.width / 2), CARD_TOP + lift + 52);
-    drawText(info.title, centerX, CARD_TOP + lift + 134, 21, '#ffffff', 'center');
-    if (info.levelText) drawText(info.levelText, centerX, CARD_TOP + lift + 164, 14, '#e6c35a', 'center');
+    drawPanel(cardX, top, CARD_WIDTH, CARD_HEIGHT, isHovered ? '#262033' : '#17141f', isHovered ? '#e6c35a' : '#8a6e34');
+
+    drawPanel(cardX + 14, top + 14, 30, 30, '#0f0d14', '#a8843c'); // 번호 배지
+    drawText(String(index + 1), cardX + 29, top + 29, 20, '#f0d58a', 'center');
+    drawText(info.label, cardX + CARD_WIDTH - 18, top + 30, 14, info.labelColor, 'right');
+
+    const boxSize = 96, boxX = Math.round(centerX - boxSize / 2), boxY = top + 54; // 아이콘 액자
+    ctx.fillStyle = '#08060d';
+    ctx.fillRect(boxX - 3, boxY - 3, boxSize + 6, boxSize + 6);
+    ctx.fillStyle = '#5a4824';
+    ctx.fillRect(boxX - 2, boxY - 2, boxSize + 4, boxSize + 4);
+    ctx.fillStyle = '#100d17';
+    ctx.fillRect(boxX, boxY, boxSize, boxSize);
+    ctx.fillStyle = 'rgba(230, 195, 90, 0.09)';
+    ctx.beginPath(); ctx.arc(centerX, boxY + boxSize / 2, 38, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(info.icon, Math.round(centerX - info.icon.width / 2), Math.round(boxY + (boxSize - info.icon.height) / 2));
+
+    drawText(info.title, centerX, top + 176, 21, '#ffffff', 'center');
+    ctx.fillStyle = '#6a5224';
+    ctx.fillRect(centerX - 50, top + 194, 100, 1);
+    if (info.levelText) drawText(info.levelText, centerX, top + 210, 14, '#e6c35a', 'center');
     info.lines.forEach((line, lineIndex) => {
-      drawText(line, centerX, CARD_TOP + lift + 200 + lineIndex * 24, 14, '#b8c89a', 'center');
+      drawText(line, centerX, top + 238 + lineIndex * 22, 14, '#b8c89a', 'center');
     });
   });
 }
@@ -2701,26 +3429,29 @@ function drawBossWarning() {
 }
 
 function drawVictory() {
-  ctx.fillStyle = 'rgba(6, 3, 16, 0.78)';
+  ctx.fillStyle = 'rgba(6, 3, 16, 0.82)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawText('중세 클리어!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 100, 63, '#e6c35a', 'center', 'middle', '#5a2a00');
-  drawText('슬라임 킹을 쓰러뜨렸다', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 40, 20, '#ffffff', 'center');
-  drawText(`${Math.floor(survivalTime)}초 · ${killCount}마리 처치 · Lv ${level}`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, 18, '#b8b4a8', 'center');
-  drawText('...그런데 하늘에 이상한 균열이 열리고 있다.', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 50, 16, '#9be6ff', 'center');
-  drawText('(다음 시대 업데이트 예정)', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 76, 14, '#8a8678', 'center');
+  drawText('중세 클리어!', CANVAS_WIDTH / 2, 130, 63, '#e6c35a', 'center', 'middle', '#3a2200');
+  drawPanel(CANVAS_WIDTH / 2 - 250, 200, 500, 190, '#17141f', '#a8843c');
+  drawText('슬라임 킹을 쓰러뜨렸다', CANVAS_WIDTH / 2, 235, 20, '#ffffff', 'center');
+  drawText(`${formatTime(survivalTime)}  ·  ${killCount}마리 처치  ·  Lv ${level}`, CANVAS_WIDTH / 2, 272, 17, '#b8b4a8', 'center');
+  drawText('...그런데 하늘에 이상한 균열이 열리고 있다.', CANVAS_WIDTH / 2, 320, 15, '#9be6ff', 'center');
+  drawText('(다음 시대 업데이트 예정)', CANVAS_WIDTH / 2, 348, 13, '#8a8678', 'center');
   if (Math.floor(performance.now() / 500) % 2 === 0) {
-    drawText('SPACE 계속 버티기  ·  R 처음부터', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 130, 20, '#ffb627', 'center');
+    drawText('SPACE 계속 버티기  ·  R 처음부터', CANVAS_WIDTH / 2, 440, 20, '#e6c35a', 'center');
   }
 }
 
 function drawGameOver() {
-  ctx.fillStyle = 'rgba(6, 3, 16, 0.72)';
+  ctx.fillStyle = 'rgba(6, 3, 16, 0.78)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawText('GAME OVER', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 70, 70, '#a8283a', 'center', 'middle', '#2a0610');
-  drawText('결국 퇴근 못 했다...', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 10, 18, '#b8b4a8', 'center');
-  drawText(`${Math.floor(survivalTime)}초 버팀 · ${killCount}마리 처치 · Lv ${level}`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 30, 20, '#ffffff', 'center');
+  drawText('GAME OVER', CANVAS_WIDTH / 2, 170, 70, '#c0303f', 'center', 'middle', '#1a0408');
+  drawPanel(CANVAS_WIDTH / 2 - 230, 235, 460, 150, '#17141f', '#7a6a45');
+  drawText('결국 퇴근 못 했다...', CANVAS_WIDTH / 2, 272, 16, '#b8b4a8', 'center');
+  drawText(`${formatTime(survivalTime)} 버팀`, CANVAS_WIDTH / 2, 312, 26, '#ffffff', 'center');
+  drawText(`${killCount}마리 처치  ·  Lv ${level}`, CANVAS_WIDTH / 2, 352, 17, '#e6c35a', 'center');
   if (Math.floor(performance.now() / 500) % 2 === 0) {
-    drawText('R 눌러서 다시 도전', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 80, 22, '#e6c35a', 'center');
+    drawText('R 눌러서 다시 도전', CANVAS_WIDTH / 2, 432, 22, '#e6c35a', 'center');
   }
 }
 
@@ -2760,13 +3491,14 @@ function drawTitleScreen() {
 
   // 아바타 미리보기 (3배 확대) + 슬라임
   const clock = performance.now() / 1000;
-  const previewWidth = playerSprite.width * 2, previewHeight = playerSprite.height * 2;
-  ctx.drawImage(playerSprite, Math.round(CANVAS_WIDTH / 2 - 80 - previewWidth / 2),
-                Math.round(340 - previewHeight / 2 + getWalkOffset(clock * 6) * 2), previewWidth, previewHeight);
-  drawSprite(slimeSprite, CANVAS_WIDTH / 2 + 100, 380 + getWalkOffset(clock * 6 + 1));
-  drawSprite(fireballSprite, CANVAS_WIDTH / 2 + 20, 360);
+  const previewSprite = playerFrames[0];
+  const previewWidth = previewSprite.width * 2, previewHeight = previewSprite.height * 2;
+  ctx.drawImage(previewSprite, Math.round(CANVAS_WIDTH / 2 - 90 - previewWidth / 2),
+                Math.round(332 - previewHeight / 2 + getWalkOffset(clock * 6) * 2), previewWidth, previewHeight);
+  drawSprite(slimeSprite, CANVAS_WIDTH / 2 + 100, 365 + getWalkOffset(clock * 6 + 1));
+  drawRotatedSprite(bulletSprite, CANVAS_WIDTH / 2 + 10, 322, 0);
 
-  drawText(`C 눌러서 옷 갈아입기  [${AVATAR_PRESETS[avatarIndex].name}]`, CANVAS_WIDTH / 2, 418, 15, '#b8b4a8', 'center');
+  drawText(`C 눌러서 복장 변경  [${AVATAR_PRESETS[avatarIndex].name}]`, CANVAS_WIDTH / 2, 432, 15, '#b8b4a8', 'center');
 
   if (Math.floor(clock * 2) % 2 === 0) {
     drawText('PRESS SPACE TO START', CANVAS_WIDTH / 2, 476, 28, '#ffffff', 'center');
