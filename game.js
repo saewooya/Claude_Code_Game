@@ -43,65 +43,121 @@ const currentEra = ERAS[0];
 // ===================================================================
 //  픽셀 매트릭스 (각 글자 = 색상 코드, '.' = 투명)
 // ===================================================================
-// 플레이어: 머리가 큰 치비 스타일(20x26). 색상 코드를 팔레트로 분리해 두어
+// 플레이어: 머리가 큰 치비 스타일(24x36, 눈/머리결/후드티까지 세밀하게 표현). 색상 코드를 팔레트로 분리해 두어
 // 나중에 아바타(헤어/의상) 교체를 팔레트 교체만으로 구현할 수 있다.
 const PLAYER_MATRIX = [
-  "......OOOOOOOO......",
-  "....OOHHHHHHHHOO....",
-  "...OHHhhHHHHHHHHO...",
-  "..OHHHhHHHHHHHHHHO..",
-  ".OHHHHHHHHHHHHHHHHO.",
-  ".OHHHHHHHHHHHHHHHHO.",
-  ".OHHHHHHSSSSSSHHHHO.",
-  ".OHHHHHSSSSSSSSHHHO.",
-  ".OHHHSSSSSSSSSSSSHO.",
-  ".OHSSEEESSSSEEESSHO.",
-  ".OSSSSSSSSSSSSSSSSO.",
-  ".OSSSEEESSSSEEESSSO.",
-  ".OSSSWEESSSSWEESSSO.",
-  ".OSSSEEESSSSEEESSSO.",
-  ".OSBBSSSSMMSSSSBBSO.",
-  "..OSSSSSSSSSSSSSSO..",
-  "...OOOOOOOOOOOOOO...",
-  "......OCCAACCO......",
-  ".....OCCCAACCCO.....",
-  "....SOCCCCCCCCOS....",
-  "....SOCCCCCCCCOS....",
-  ".....OOCCCCCCOO.....",
-  "......OPPPPPPO......",
-  "......OPPOOPPO......",
-  "......OFFO.OFFO.....",
-  "......OOO..OOO......",
+  ".......O...OO...O.......",
+  "......OHO.OHHO.OHO......",
+  "....OOHHOOOHHOOHHO.O....",
+  "...OHOOOOHhhHHhOO.OHO...",
+  "....OOOHHhhHHhhHHOOO....",
+  "....OHHHhhHHhhHHHHHO....",
+  "...OHHHHHHHHHHHHHHHHO...",
+  "...OHHHHHHHHHHHHHHHHO...",
+  "..OHHHHHHHHHDHHDHHDHDO..",
+  "..OHHHDHHDHHsDHsDHsHDO..",
+  ".ODHHHsDHsDHSsDSsDSHDDO.",
+  ".ODHHDSDDDsDSSDDDsSHDDO.",
+  ".ODDHsDSsSSsSSSSSDSHDDO.",
+  ".ODDHSSEESSSSSSEESSHDDO.",
+  ".ODDHSEWWESSSSEWWESHDDO.",
+  "OSODHSEEIESSSSEEIESHDOSO",
+  "OSODDSEIIESSSSEIIESDDOSO",
+  ".O.OsSSEESSSsSSEESSsO.O.",
+  "...OBBBSSSSSSSSSSBBBO...",
+  "....OSSSSSSMMSSSSSSO....",
+  ".....OOssssssssssOO.....",
+  ".......OOssssssOO.......",
+  "........OOssssOO........",
+  ".....OOOccSSSSccOOO.....",
+  "....OcCcCCCCCCCCcCcO....",
+  "....OcCcCCACCACCcCcO....",
+  "....OcCcCCACCACCcCcO....",
+  "....OcCcCccccccCcCcO....",
+  "....OcCcCcCCCCcCcCcO....",
+  "....OSSOccccccccOSSO....",
+  "....OSSOPPPPPPPPOSSO....",
+  ".....OOOPPPOOpppOOO.....",
+  ".......OPPPOOpppO.......",
+  "......OFFFFFFFFFFO......",
+  "......OffffffffffO......",
+  ".......OOOOOOOOOO.......",
 ];
 
 // 아바타 프리셋 (추후 유료 아바타 상점 아이템으로 확장 예정)
 const AVATAR_PRESETS = [
-  { name: '야근러 (기본)', palette: { O: '#2b2230', S: '#ffdcbc', H: '#26222e', h: '#4d4560', E: '#241c2c', W: '#ffffff', B: '#ff9d9d', M: '#b5483f', C: '#e8e4dc', A: '#9ab6e8', P: '#3c4a78', F: '#d8d8d8' } },
-  { name: '핑크 후드',   palette: { O: '#2b2230', S: '#ffdcbc', H: '#f5a0c5', h: '#ffd0e2', E: '#2f2038', W: '#ffffff', B: '#ff8aa0', M: '#b5483f', C: '#ff6fa5', A: '#fff1f6', P: '#4a4a6a', F: '#ffffff' } },
-  { name: '민트 헤어',   palette: { O: '#2b2230', S: '#f6d2ae', H: '#35c4a4', h: '#9af2da', E: '#1f2a34', W: '#ffffff', B: '#ff9d9d', M: '#b5483f', C: '#33384a', A: '#ffd84a', P: '#2a3350', F: '#ffd84a' } },
-  { name: '금발 전사',   palette: { O: '#2b2230', S: '#ffdcbc', H: '#e9b93a', h: '#fff0a0', E: '#3a2418', W: '#ffffff', B: '#ff9d9d', M: '#b5483f', C: '#d94b4b', A: '#ffe9a8', P: '#2f3a4f', F: '#5a3d2b' } },
+  { name: '야근러 (기본)', palette: { O: '#2b2230', S: '#ffdcbc', s: '#f0b896', H: '#26222e', h: '#5a5070', D: '#14111a', E: '#241c2c', W: '#ffffff', I: '#6d5ac0', B: '#ff9d9d', M: '#b5483f', C: '#e8e4dc', c: '#b9b4c8', A: '#9ab6e8', P: '#3c4a78', p: '#2c3860', F: '#e0e0e0', f: '#9a9aa8' } },
+  { name: '핑크 후드',   palette: { O: '#2b2230', S: '#ffdcbc', s: '#f0b896', H: '#f08cb8', h: '#ffc4de', D: '#b45882', E: '#2f2038', W: '#ffffff', I: '#d8508a', B: '#ff8aa0', M: '#b5483f', C: '#ff6fa5', c: '#d24a82', A: '#fff1f6', P: '#4a4a6a', p: '#383856', F: '#ffffff', f: '#c8c8d8' } },
+  { name: '민트 헤어',   palette: { O: '#2b2230', S: '#f6d2ae', s: '#e4b48a', H: '#2fbf9f', h: '#9af2da', D: '#1c7f6a', E: '#1f2a34', W: '#ffffff', I: '#2f9fd0', B: '#ff9d9d', M: '#b5483f', C: '#33384a', c: '#232736', A: '#ffd84a', P: '#2a3350', p: '#1e2640', F: '#ffd84a', f: '#b88f1c' } },
+  { name: '금발 전사',   palette: { O: '#2b2230', S: '#ffdcbc', s: '#f0b896', H: '#e9b93a', h: '#fff0a0', D: '#a8781c', E: '#3a2418', W: '#ffffff', I: '#3a7a3a', B: '#ff9d9d', M: '#b5483f', C: '#d94b4b', c: '#a83030', A: '#ffe9a8', P: '#2f3a4f', p: '#222c3e', F: '#5a3d2b', f: '#3a2418' } },
 ];
 let avatarIndex = 0;
 
 const SLIME_MATRIX = [
-  "................",
-  "................",
-  "................",
-  ".....DDDDDD.....",
-  "...DDGGGGGGDD...",
-  "..DGGHHGGGGGGD..",
-  "..DGHHGGGGGGGD..",
-  ".DGGGGGGGGGGGGD.",
-  ".DGGWEGGGGWEGGD.",
-  ".DGGEEGGGGEEGGD.",
-  ".DGGGGGGGGGGGGD.",
-  ".DGGGGDDDDGGGGD.",
-  "..DGGGGGGGGGGD..",
-  "..DDGGGGGGGGDD..",
-  "...DDDDDDDDDD...",
-  "................",
+  "........OOOOOOOO........",
+  ".......OGGGGggggO.......",
+  "......OGGGGGgggggO......",
+  ".....OGGGGGGGGGgggO.....",
+  "....OGHHHGHGGGGGgggO....",
+  "...OGHHHHGGGGGGGGgggO...",
+  "...OGGHGGGGGGGGGGGggO...",
+  "..OGGGGGGGGGGGGGGGGggO..",
+  "..OGGGGEGGGGGGGGEGGggO..",
+  "..OGGGEWEGGGGGGEWEGGgO..",
+  ".OGGGGEEEGGGGGGEEEGGggO.",
+  ".OGGGGEWEGGGGGGEWEGGggO.",
+  ".OGGGGGEGGGGGGGGEGGGGgO.",
+  ".OGGGGGGGGGGGGGGGGGGGgO.",
+  ".OGBBGGGGMGGGMGGGGGGBBO.",
+  ".OggggggggMMMgggggggggO.",
+  "OggggggggggggggggggggggO",
+  ".OOOOOOOOOOOOOOOOOOOOOO.",
 ];
-const SLIME_PALETTE = { D: '#1b4d2b', G: '#4ccf6a', H: '#a8f0b4', E: '#111111', W: '#ffffff' };
+const SLIME_PALETTE = { O: '#1b4d2b', G: '#4ccf6a', g: '#35a853', H: '#c9f7d2', E: '#16241a', W: '#ffffff', M: '#c4504a', B: '#ff9d9d' };
+
+// 보스: 슬라임 킹 (46x39)
+const BOSS_MATRIX = [
+  "............O..........O.........O............",
+  "...........OWO........OWO.......OWO...........",
+  "...........OYO........OYO.......OYO...........",
+  "...........OYO...O....OYO...O...OYO...........",
+  "...........OYO..OYO...OYO..OYO..OYO...........",
+  "...........OYOOOOYOOOOOYOOOOYOOOOYO...........",
+  "...........OYYYYYYYYYYRRYYYYYYYYYYO...........",
+  "...........OyyyyyyyyyyyyyyyyyyyyyyO...........",
+  "............OOOOOOOOOOOOOOOOOOOOOO............",
+  "...............OOGGGGGGggggggOO...............",
+  ".............OOGGGGGGGGggggggggOO.............",
+  "............OGGGGGGGGGGggggggggggO............",
+  "...........OGGGGGGGGGGGgggggggggggO...........",
+  "..........OGGGGGGGGGGGGGGGGGgggggggO..........",
+  ".........OGGGGGGGGGGGGGGGGGGGGggggggO.........",
+  "........OGGGGGGGGGGGGGGGGGGGGGGGgggggO........",
+  ".......OGGGGHHHHHGHGGGGGGGGGGGGGGgggggO.......",
+  "......OGGGGHHHHHHGGGGGGGGGGGGGGGGGgggggO......",
+  "......OGGGGGHGGGGGGGGGGGGGGGGGGGGGGggggO......",
+  ".....OGGGGEGGGGGGGGGGGGGGGGGGGGGGGGGEgggO.....",
+  ".....OGGGGGEEGGGGGGGGGGGGGGGGGGGGGEEGgggO.....",
+  "....OGGGGGGGGEEGGGGGGGGGGGGGGGGGEEGGGggggO....",
+  "....OGGGGGGGEEEEEGGGGGGGGGGGGEEEEEGGGGgggO....",
+  "...OGGGGGGGEWWEEEEGGGGGGGGGGEEEEEEEGGGggggO...",
+  "...OGGGGGGGEEEEEEEEEGGGGGGGEEEEEEEEGGGGgggO...",
+  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGggggO..",
+  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGGgggO..",
+  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGGgggO..",
+  "..OGGGGGGGGEEEEEEEGGGGGGGGGGEEEEEEEGGGGGgggO..",
+  ".OGGGGGGGGGEEEEEWEGGGGGGGGGGEEEEEWEGGGGGGgggO.",
+  ".OGGGGGGGGGGEEEEEGGGGGGGGGGGGEEEEEGGGGGGGgggO.",
+  ".OGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgggO.",
+  ".OGGGGBBBBBGGGGGGGGMGGGGGGMGGGGGGGGGGGGBBBBBO.",
+  ".OGGGGGGGGGGGGGGGGGMMMMMMMMGGGGGGGGGGGGGGgggO.",
+  ".OGGGGGGGGGGGGGGGGGMWMWMWMWGGGGGGGGGGGGGGgggO.",
+  ".OGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgggO.",
+  ".OggggggggggggggggggggggggggggggggggggggggggO.",
+  "OggggggggggggggggggggggggggggggggggggggggggggO",
+  ".OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO.",
+];
+const BOSS_PALETTE = { O: '#1b4d2b', G: '#4ccf6a', g: '#35a853', H: '#c9f7d2', E: '#16241a', W: '#ffffff', M: '#c4504a', B: '#ff9d9d', Y: '#ffd23f', y: '#d9a21b', R: '#e8384f' };
 
 const FIREBALL_MATRIX = [
   "...OO...",
@@ -206,6 +262,46 @@ const BOOT_MATRIX = [
   ".KKKKKKK",
   "........",
 ];
+// --- 아이템 (10x10) ---
+const POTION_MATRIX = [
+  "...OOOO...",
+  "...OKKO...",
+  "...OGGO...",
+  "..OGGGGO..",
+  ".OGRRRRGO.",
+  ".OGRWRRGO.",
+  ".OGRRRRGO.",
+  ".OGRRRRGO.",
+  "..OGGGGO..",
+  "...OOOO...",
+];
+const POTION_PALETTE = { O: '#2b1a2a', K: '#b07a3a', G: '#cfe8ff', R: '#ff4d5e', W: '#ffd0d6' };
+const MAGNET_MATRIX = [
+  "OOOO..OOOO",
+  "ORRO..OBBO",
+  "ORRO..OBBO",
+  "OSSO..OSSO",
+  "OSSO..OSSO",
+  "OSSO..OSSO",
+  "OSSOOOOSSO",
+  ".OSSSSSSO.",
+  "..OSSSSO..",
+  "...OOOO...",
+];
+const MAGNET_PALETTE = { O: '#23202e', R: '#ff4d5e', B: '#4d8bff', S: '#cfd6e6' };
+const FLASH_MATRIX = [
+  "....YY....",
+  "....YY....",
+  "...YYYY...",
+  "YYYYWWYYYY",
+  ".YYYWWYYY.",
+  "..YYWWYY..",
+  "..YYYYYY..",
+  ".YYY..YYY.",
+  ".YY....YY.",
+  "YY......YY",
+];
+const FLASH_PALETTE = { Y: '#ffd84a', W: '#ffffff' };
 const HEART_MATRIX = [
   ".RR.RR.",
   "RRRRRRR",
@@ -310,17 +406,36 @@ function createWhiteSilhouette(sprite) {
   return silhouetteCanvas;
 }
 
-let playerSprite, playerFlashSprite;
+// 걷기 프레임: 다리 부분만 좌/우로 번갈아 한 칸 들어 올려 발을 떼는 모습을 만든다
+const PLAYER_LEG_START_ROW = PLAYER_MATRIX.findIndex((row) => row.includes('P')) + 1;
+function createWalkFrame(sprite, liftRightLeg) {
+  const frameCanvas = document.createElement('canvas');
+  frameCanvas.width = sprite.width;
+  frameCanvas.height = sprite.height;
+  const frameCtx = frameCanvas.getContext('2d');
+  const legTop = PLAYER_LEG_START_ROW * SPRITE_SCALE;
+  const halfWidth = sprite.width / 2;
+  const legHeight = sprite.height - legTop;
+  frameCtx.drawImage(sprite, 0, 0, sprite.width, legTop, 0, 0, sprite.width, legTop);
+  frameCtx.drawImage(sprite, 0, legTop, halfWidth, legHeight, 0, legTop - (liftRightLeg ? 0 : SPRITE_SCALE), halfWidth, legHeight);
+  frameCtx.drawImage(sprite, halfWidth, legTop, halfWidth, legHeight, halfWidth, legTop - (liftRightLeg ? SPRITE_SCALE : 0), halfWidth, legHeight);
+  return frameCanvas;
+}
+
+let playerSprite, playerFlashSprite, playerWalkFrames;
 function rebuildPlayerSprite() {
   playerSprite = createSpriteCanvas(PLAYER_MATRIX, AVATAR_PRESETS[avatarIndex].palette, SPRITE_SCALE);
   playerFlashSprite = createWhiteSilhouette(playerSprite);
+  playerWalkFrames = [createWalkFrame(playerSprite, false), createWalkFrame(playerSprite, true)];
 }
 rebuildPlayerSprite();
 
 const slimeSprite = createSpriteCanvas(SLIME_MATRIX, SLIME_PALETTE, SPRITE_SCALE);
 const slimeFlashSprite = createWhiteSilhouette(slimeSprite);
-const fireballSprite = createSpriteCanvas(FIREBALL_MATRIX, FIREBALL_PALETTE, SPRITE_SCALE);
-const gemSprite = createSpriteCanvas(GEM_MATRIX, GEM_PALETTE, SPRITE_SCALE);
+const bossSprite = createSpriteCanvas(BOSS_MATRIX, BOSS_PALETTE, SPRITE_SCALE);
+const bossFlashSprite = createWhiteSilhouette(bossSprite);
+const fireballSprite = createSpriteCanvas(FIREBALL_MATRIX, FIREBALL_PALETTE, 3);
+const gemSprite = createSpriteCanvas(GEM_MATRIX, GEM_PALETTE, 3);
 
 const LIGHTNING_PALETTE = { Y: '#ffe14d' };
 const BLADE_ICON_PALETTE = { L: '#e6ecf5', S: '#9aa7c0', G: '#f2c14e', H: '#8a5a2b' };
@@ -340,10 +455,17 @@ const whiteFlowerSprite = createSpriteCanvas(FLOWER_MATRIX, { P: '#ffffff', Y: '
 const tuftSprite = createSpriteCanvas(TUFT_MATRIX, { G: '#357a3a' }, SPRITE_SCALE);
 const rockSprite = createSpriteCanvas(ROCK_MATRIX, { K: '#8a8f99', L: '#b8bcc6', M: '#5f6370' }, SPRITE_SCALE);
 
-const arrowSprite = createSpriteCanvas(ARROW_MATRIX, ARROW_PALETTE, SPRITE_SCALE);
-const bombSprite = createSpriteCanvas(BOMB_MATRIX, BOMB_PALETTE, SPRITE_SCALE);
+const arrowSprite = createSpriteCanvas(ARROW_MATRIX, ARROW_PALETTE, 3);
+const bombSprite = createSpriteCanvas(BOMB_MATRIX, BOMB_PALETTE, 3);
 const bladeOrbitSprite = createSpriteCanvas(BLADE_ORBIT_MATRIX, BLADE_ORBIT_PALETTE, 3);
 const heartSprite = createSpriteCanvas(HEART_MATRIX, HEART_PALETTE, 2);
+
+// 아이템 정의: 적이 낮은 확률로 떨어뜨리고, 주우면 즉시 효과가 발동한다
+const ITEM_DEFS = {
+  heal:   { name: '회복 물약', sprite: createSpriteCanvas(POTION_MATRIX, POTION_PALETTE, 3), glow: '255, 106, 122' },
+  magnet: { name: '자석',     sprite: createSpriteCanvas(MAGNET_MATRIX, MAGNET_PALETTE, 3), glow: '127, 182, 255' },
+  flash:  { name: '섬광탄',   sprite: createSpriteCanvas(FLASH_MATRIX, FLASH_PALETTE, 3), glow: '255, 225, 77' },
+};
 
 // ===================================================================
 //  도트 글꼴 렌더러
@@ -431,15 +553,15 @@ function drawPanel(x, y, width, height, fillColor = '#1d1830', borderColor = '#6
 // ===================================================================
 const PLAYER_SPEED = 170;
 const PLAYER_MAX_HP = 100;
-const PLAYER_HIT_RADIUS = 11;
-const PLAYER_HALF_SIZE = 18;
+const PLAYER_HIT_RADIUS = 14;
+const PLAYER_HALF_SIZE = 26;
 const HIT_INVINCIBLE_TIME = 0.6;
 
 const ENEMY_BASE_SPEED = 55;
-const ENEMY_HIT_RADIUS = 12;
+const ENEMY_HIT_RADIUS = 18;
 const ENEMY_CONTACT_DAMAGE = 10;
 const ENEMY_BASE_HP = 20;
-const ENEMY_SEPARATION_DISTANCE = 22;
+const ENEMY_SEPARATION_DISTANCE = 32;
 const MAX_ENEMIES = 220;
 const SPAWN_INTERVAL_START = 1.2;
 const SPAWN_INTERVAL_MIN = 0.18;
@@ -449,7 +571,7 @@ const SPAWN_MARGIN = 60;
 const FIRE_INTERVAL = 1.0;
 const AUTO_TARGET_RANGE = 460;
 const FIREBALL_SPEED = 340;
-const FIREBALL_HIT_RADIUS = 8;
+const FIREBALL_HIT_RADIUS = 10;
 const FIREBALL_MAX_DISTANCE = 600;
 const FIREBALL_BASE_DAMAGE = 10;
 const CRIT_CHANCE = 0.2;
@@ -474,8 +596,29 @@ const COMBO_WINDOW = 2.2;          // 이 시간 안에 연속 처치하면 콤�
 
 const GEM_EXP_VALUE = 1;
 const GEM_MAGNET_RADIUS = 90;
-const GEM_PICKUP_RADIUS = 14;
+const GEM_PICKUP_RADIUS = 20;
 const GEM_MAGNET_SPEED = 400;
+
+// ----- 아이템 -----
+const ITEM_LIFETIME = 20;          // 바닥에 떨어져 있는 시간(초)
+const ITEM_PICKUP_RADIUS = 30;
+const ITEM_HEAL_AMOUNT = 35;
+const ITEM_FLASH_DAMAGE = 70;
+const ITEM_DROP_CHANCE = { heal: 0.035, magnet: 0.025, flash: 0.012 };
+const LOW_HP_HEAL_CHANCE = 0.09;   // 체력이 40 미만이면 회복 물약이 더 잘 나온다
+
+// ----- 보스 (슬라임 킹) -----
+const BOSS_SPAWN_TIME = 300;       // 생존 300초에 등장
+const BOSS_WARNING_TIME = 5;       // 등장 5초 전부터 경고
+const BOSS_HP = 2600;
+const BOSS_SPEED = 48;
+const BOSS_HIT_RADIUS = 44;
+const BOSS_CONTACT_DAMAGE = 25;
+const BOSS_SLAM_INTERVAL = 6.5;
+const BOSS_SLAM_WINDUP = 1.1;      // 내려찍기 예고 시간
+const BOSS_SLAM_RADIUS = 175;
+const BOSS_SLAM_DAMAGE = 30;
+const BOSS_SUMMON_INTERVAL = 9;
 
 // ===================================================================
 //  스킬 (자동 발동, 슬롯 2개, 레벨업 시 선택)
@@ -547,7 +690,7 @@ function getSkillById(skillId) {
 //  오디오: Web Audio 신디사이저 (효과음 + 밴드 BGM)
 // ===================================================================
 let audioContext = null;
-let masterGain, sfxGain, bgmGain, reverbInput, noiseBuffer, guitarDistortionCurve, softDistortionCurve;
+let masterGain, sfxGain, bgmGain, reverbInput, noiseBuffer;
 let isMuted = false;
 const MASTER_VOLUME = 0.85;
 const lastPlayedTime = {};
@@ -567,7 +710,7 @@ function activateAudio() {
     sfxGain = audioContext.createGain();
     sfxGain.gain.value = 1;
     bgmGain = audioContext.createGain();
-    bgmGain.gain.value = 0.5;
+    bgmGain.gain.value = 0.7;
     sfxGain.connect(compressor);
     bgmGain.connect(compressor);
     compressor.connect(masterGain).connect(audioContext.destination);
@@ -584,8 +727,6 @@ function activateAudio() {
     const noiseData = noiseBuffer.getChannelData(0);
     for (let i = 0; i < noiseData.length; i++) noiseData[i] = Math.random() * 2 - 1;
 
-    guitarDistortionCurve = createDistortionCurve(180);
-    softDistortionCurve = createDistortionCurve(30);
   }
   if (audioContext.state === 'suspended') audioContext.resume();
 }
@@ -603,17 +744,6 @@ function createReverbImpulse(seconds, decay) {
     for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
   }
   return impulse;
-}
-
-// 일렉기타 느낌의 찌그러진 소리를 만드는 웨이브쉐이퍼 곡선
-function createDistortionCurve(amount) {
-  const sampleCount = 2048;
-  const curve = new Float32Array(sampleCount);
-  for (let i = 0; i < sampleCount; i++) {
-    const x = (i / (sampleCount - 1)) * 2 - 1;
-    curve[i] = ((1 + amount) * x) / (1 + amount * Math.abs(x));
-  }
-  return curve;
 }
 
 function midiToFreq(midiNote) {
@@ -772,133 +902,89 @@ function playStartSound() {
   playTone({ startFreq: 90, endFreq: 38, duration: 0.4, type: 'sine', volume: 0.8 });
 }
 
-// ----- BGM: 오리지널 하드록 밴드 루프 -----
-// 더블 베이스 드럼, 팜뮤트 기타 리프, 디스토션 리드, 스트링 패드를 합성한다.
-// E 마이너(프리지안 느낌), 168 BPM, 8마디 루프. 마디별 코드 루트(MIDI):
-//   Em  Em  F  Em  |  C  D  F  B
-const BGM_TEMPO = 168;
+// ----- BGM: 중세풍 모달(도리안) 음악 -----
+// 류트 아르페지오 + 플루트 선율 + 드론(현악) + 프레임 드럼/탬버린.
+// D 도리안, 124 BPM, 16마디 루프. 마디별 코드 루트(MIDI):
+//   Dm Dm C Dm | F C G A  (두 번 반복, 2번째는 다른 선율)
+// 보스전에는 전쟁 북과 저음 호른이 추가되어 긴장감이 올라간다.
+const BGM_TEMPO = 124;
 const BGM_STEPS_PER_BAR = 16;
-const BGM_BAR_ROOTS = [40, 40, 41, 40, 36, 38, 41, 47];
-const BGM_BAR_COUNT = BGM_BAR_ROOTS.length;
 const BGM_STEP_SECONDS = 60 / BGM_TEMPO / 4;
-// 기타 리프 (0 = 쉼, 1 = 팜뮤트 칭, 2 = 길게 울리는 파워코드)
-const GUITAR_RIFF = [2, 1, 1, 0, 1, 1, 0, 1, 2, 1, 1, 0, 1, 0, 1, 1];
-const GUITAR_RIFF_FILL = [2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1];
-const KICK_STEPS = [0, 3, 6, 8, 10, 11];
-const KICK_STEPS_FILL = [0, 2, 4, 6, 8, 10, 12, 13, 14, 15];
-const SNARE_STEPS = [4, 12];
-// 리드 기타 멜로디: [시작 스텝, MIDI 음, 길이(스텝)]  마디별
-const BGM_LEAD_MELODY = [
-  [[0, 76, 2], [2, 79, 1], [3, 76, 1], [4, 83, 3], [8, 81, 2], [10, 79, 2], [12, 76, 4]],
-  [[0, 74, 2], [2, 76, 2], [4, 79, 2], [6, 81, 2], [8, 83, 4], [12, 81, 2], [14, 79, 2]],
-  [[0, 77, 2], [2, 81, 1], [3, 84, 1], [4, 84, 3], [8, 83, 2], [10, 81, 2], [12, 77, 4]],
-  [[0, 76, 2], [2, 79, 2], [4, 83, 2], [6, 86, 2], [8, 83, 4], [12, 79, 2], [14, 76, 2]],
-  [[0, 79, 3], [4, 84, 3], [8, 83, 2], [10, 79, 2], [12, 76, 4]],
-  [[0, 81, 3], [4, 86, 3], [8, 85, 2], [10, 81, 2], [12, 78, 4]],
+const BGM_BAR_ROOTS = [50, 50, 48, 50, 53, 48, 55, 45, 50, 50, 48, 50, 53, 48, 55, 45];
+const BGM_BAR_THIRDS = [3, 3, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 4, 4, 4, 3]; // 코드의 3음 간격 (3 = 단3도, 4 = 장3도)
+const BGM_BAR_COUNT = BGM_BAR_ROOTS.length;
+const LUTE_PATTERN = [0, 1, 2, 1, 0, 1, 2, 1]; // 8분음표 아르페지오 순서 (코드 구성음 인덱스)
+// 플루트 선율: [시작 스텝, MIDI 음, 길이(스텝)]  마디별
+const BGM_MELODY = [
+  [[0, 74, 2], [2, 77, 2], [4, 81, 4], [8, 79, 2], [10, 77, 2], [12, 76, 2], [14, 74, 2]],
+  [[0, 74, 2], [2, 76, 2], [4, 77, 4], [8, 81, 6], [14, 79, 2]],
+  [[0, 79, 2], [2, 76, 2], [4, 72, 4], [8, 76, 2], [10, 79, 2], [12, 84, 4]],
+  [[0, 83, 2], [2, 81, 2], [4, 77, 4], [8, 74, 4], [12, 76, 2], [14, 77, 2]],
+  [[0, 81, 4], [4, 84, 2], [6, 81, 2], [8, 77, 4], [12, 81, 2], [14, 84, 2]],
+  [[0, 83, 4], [4, 79, 2], [6, 76, 2], [8, 72, 4], [12, 76, 4]],
+  [[0, 79, 2], [2, 83, 2], [4, 86, 4], [8, 84, 2], [10, 83, 2], [12, 81, 4]],
+  [[0, 81, 2], [2, 79, 2], [4, 77, 2], [6, 76, 2], [8, 74, 8]],
+  [[0, 81, 2], [2, 83, 1], [3, 81, 1], [4, 77, 4], [8, 81, 2], [10, 84, 2], [12, 86, 4]],
+  [[0, 84, 2], [2, 81, 2], [4, 79, 4], [8, 77, 2], [10, 76, 2], [12, 74, 4]],
+  [[0, 76, 2], [2, 79, 2], [4, 84, 2], [6, 83, 2], [8, 79, 4], [12, 76, 4]],
+  [[0, 77, 2], [2, 81, 2], [4, 86, 4], [8, 84, 2], [10, 81, 2], [12, 77, 4]],
   [[0, 84, 2], [2, 81, 2], [4, 77, 2], [6, 81, 2], [8, 84, 4], [12, 89, 4]],
-  [[0, 83, 2], [2, 84, 1], [3, 83, 1], [4, 87, 4], [8, 86, 2], [10, 83, 2], [12, 83, 4]],
+  [[0, 88, 2], [2, 84, 2], [4, 79, 4], [8, 76, 2], [10, 79, 2], [12, 84, 4]],
+  [[0, 83, 2], [2, 86, 2], [4, 86, 4], [8, 83, 2], [10, 79, 2], [12, 83, 4]],
+  [[0, 81, 4], [4, 77, 2], [6, 81, 2], [8, 74, 8]],
 ];
 let bgmCurrentStep = 0;
 let bgmNextStepTime = 0;
 let bgmTimerId = null;
+let bgmBossMode = false;
 
-function playKick(time) {
-  playTone({ startFreq: 160, endFreq: 40, duration: 0.18, type: 'sine', volume: 1.0, startTime: time, bus: bgmGain });
-  playNoise({ duration: 0.03, volume: 0.35, filterType: 'highpass', filterStart: 2200, startTime: time, bus: bgmGain });
-}
-function playSnare(time, volume = 0.6) {
-  playNoise({ duration: 0.2, volume, filterType: 'bandpass', filterStart: 2400, startTime: time, bus: bgmGain, reverb: 0.35 });
-  playTone({ startFreq: 220, endFreq: 130, duration: 0.12, type: 'triangle', volume: volume * 0.7, startTime: time, bus: bgmGain });
-}
-function playTom(midiNote, time) {
-  playTone({ startFreq: midiToFreq(midiNote), endFreq: midiToFreq(midiNote - 7), duration: 0.22, type: 'sine', volume: 0.7, startTime: time, bus: bgmGain, reverb: 0.2 });
-}
-function playHiHat(time, isOpen) {
-  playNoise({ duration: isOpen ? 0.14 : 0.04, volume: isOpen ? 0.17 : 0.11, filterType: 'highpass', filterStart: 7500, startTime: time, bus: bgmGain });
-}
-function playCrash(time) {
-  playNoise({ duration: 1.3, volume: 0.28, filterType: 'highpass', filterStart: 4500, startTime: time, bus: bgmGain, reverb: 0.5 });
-}
-function playBass(midiNote, duration, time) {
+// 류트: 삼각파(몸통) + 톱니파(뜯는 소리)가 빠르게 사라지는 소리
+function playLute(midiNote, duration, volume, time) {
   const freq = midiToFreq(midiNote);
-  playTone({ startFreq: freq, duration, type: 'sawtooth', volume: 0.32, filterFreq: 650, startTime: time, bus: bgmGain });
-  playTone({ startFreq: freq, duration, type: 'sine', volume: 0.55, startTime: time, bus: bgmGain });
+  playTone({ startFreq: freq, duration, type: 'triangle', volume, startTime: time, bus: bgmGain, reverb: 0.25 });
+  playTone({ startFreq: freq, duration: duration * 0.4, type: 'sawtooth', volume: volume * 0.35, filterFreq: 2400, startTime: time, bus: bgmGain, reverb: 0.1 });
 }
-// 일렉기타: 톱니파 3겹 -> 강한 디스토션 -> 캐비닛 필터. 좌우로 나눠 이중 녹음처럼 넓게 만든다.
-function playGuitarChord(notes, duration, volume, time, panPosition) {
-  const gainNode = audioContext.createGain();
-  gainNode.gain.setValueAtTime(volume, time);
-  gainNode.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-  notes.forEach((midiNote, index) => {
-    const oscillator = audioContext.createOscillator();
-    oscillator.type = 'sawtooth';
-    oscillator.frequency.value = midiToFreq(midiNote);
-    oscillator.detune.value = (index % 2 === 0 ? -1 : 1) * 6;
-    oscillator.connect(gainNode);
-    oscillator.start(time);
-    oscillator.stop(time + duration + 0.02);
-  });
-  const preGain = audioContext.createGain();
-  preGain.gain.value = 3;
-  const distortion = audioContext.createWaveShaper();
-  distortion.curve = guitarDistortionCurve;
-  distortion.oversample = '2x';
-  const highpass = audioContext.createBiquadFilter();
-  highpass.type = 'highpass';
-  highpass.frequency.value = 90;
-  const lowpass = audioContext.createBiquadFilter();
-  lowpass.type = 'lowpass';
-  lowpass.frequency.value = 3400;
-  const panner = audioContext.createStereoPanner();
-  panner.pan.value = panPosition;
-  gainNode.connect(preGain).connect(distortion).connect(highpass).connect(lowpass).connect(panner);
-  routeOutput(panner, bgmGain, 0.12);
-}
-// 리드 기타: 비브라토를 넣은 디스토션 솔로 톤
-function playLeadGuitar(midiNote, duration, time) {
+// 플루트(리코더): 부드러운 사인파 + 비브라토 + 숨소리
+function playFlute(midiNote, duration, time) {
   const freq = midiToFreq(midiNote);
   const gainNode = audioContext.createGain();
   gainNode.gain.setValueAtTime(0.0001, time);
-  gainNode.gain.exponentialRampToValueAtTime(0.16, time + 0.02);
-  gainNode.gain.setValueAtTime(0.16, time + Math.max(0.03, duration - 0.06));
+  gainNode.gain.exponentialRampToValueAtTime(0.16, time + 0.05);
+  gainNode.gain.setValueAtTime(0.16, time + Math.max(0.06, duration - 0.08));
   gainNode.gain.exponentialRampToValueAtTime(0.0001, time + duration);
   const vibrato = audioContext.createOscillator();
-  vibrato.frequency.value = 5.5;
+  vibrato.frequency.value = 5.2;
   const vibratoDepth = audioContext.createGain();
-  vibratoDepth.gain.value = freq * 0.012;
+  vibratoDepth.gain.value = freq * 0.008;
   vibrato.connect(vibratoDepth);
-  [-7, 7].forEach((detune) => {
+  [['sine'], ['triangle']].forEach(([type]) => {
     const oscillator = audioContext.createOscillator();
-    oscillator.type = 'sawtooth';
+    oscillator.type = type;
     oscillator.frequency.value = freq;
-    oscillator.detune.value = detune;
     vibratoDepth.connect(oscillator.frequency);
-    oscillator.connect(gainNode);
+    const layerGain = audioContext.createGain();
+    layerGain.gain.value = type === 'sine' ? 1 : 0.25;
+    oscillator.connect(layerGain).connect(gainNode);
     oscillator.start(time);
     oscillator.stop(time + duration + 0.02);
   });
   vibrato.start(time);
   vibrato.stop(time + duration + 0.02);
-  const distortion = audioContext.createWaveShaper();
-  distortion.curve = softDistortionCurve;
-  const lowpass = audioContext.createBiquadFilter();
-  lowpass.type = 'lowpass';
-  lowpass.frequency.value = 4200;
-  gainNode.connect(distortion).connect(lowpass);
-  routeOutput(lowpass, bgmGain, 0.35);
+  routeOutput(gainNode, bgmGain, 0.45);
+  playNoise({ duration: 0.07, volume: 0.05, filterType: 'bandpass', filterStart: freq * 2, startTime: time, bus: bgmGain });
 }
-// 스트링 패드: 느리게 차오르는 톱니파 화음으로 웅장한 느낌을 깐다
-function playStringPad(notes, duration, time) {
+// 드론/현악 패드: 느리게 차오르는 톱니파 화음
+function playDronePad(notes, duration, volume, time) {
   const gainNode = audioContext.createGain();
   gainNode.gain.setValueAtTime(0.0001, time);
-  gainNode.gain.exponentialRampToValueAtTime(0.05, time + 0.3);
-  gainNode.gain.setValueAtTime(0.05, time + duration - 0.3);
+  gainNode.gain.exponentialRampToValueAtTime(volume, time + 0.35);
+  gainNode.gain.setValueAtTime(volume, time + duration - 0.35);
   gainNode.gain.exponentialRampToValueAtTime(0.0001, time + duration);
   const lowpass = audioContext.createBiquadFilter();
   lowpass.type = 'lowpass';
-  lowpass.frequency.value = 1500;
+  lowpass.frequency.value = 900;
   notes.forEach((midiNote) => {
-    [-9, 9].forEach((detune) => {
+    [-8, 8].forEach((detune) => {
       const oscillator = audioContext.createOscillator();
       oscillator.type = 'sawtooth';
       oscillator.frequency.value = midiToFreq(midiNote);
@@ -911,44 +997,54 @@ function playStringPad(notes, duration, time) {
   gainNode.connect(lowpass);
   routeOutput(lowpass, bgmGain, 0.4);
 }
+function playFrameDrum(time, isStrong) {
+  playTone({ startFreq: 120, endFreq: 62, duration: 0.22, type: 'sine', volume: isStrong ? 0.95 : 0.6, startTime: time, bus: bgmGain, reverb: 0.15 });
+  playNoise({ duration: 0.08, volume: 0.22, filterType: 'lowpass', filterStart: 900, startTime: time, bus: bgmGain });
+}
+function playWoodTak(time) {
+  playNoise({ duration: 0.05, volume: 0.3, filterType: 'bandpass', filterStart: 1800, startTime: time, bus: bgmGain });
+  playTone({ startFreq: 420, endFreq: 300, duration: 0.05, type: 'triangle', volume: 0.12, startTime: time, bus: bgmGain });
+}
+function playTambourine(time, volume) {
+  playNoise({ duration: 0.06, volume, filterType: 'highpass', filterStart: 6500, startTime: time, bus: bgmGain });
+}
 
 function playBgmStep(stepIndex, time) {
   const bar = Math.floor(stepIndex / BGM_STEPS_PER_BAR);
   const step = stepIndex % BGM_STEPS_PER_BAR;
   const rootNote = BGM_BAR_ROOTS[bar];
-  const isFillBar = bar === 3 || bar === 7;
+  const chordTones = [rootNote + 12, rootNote + 19, rootNote + 12 + BGM_BAR_THIRDS[bar]];
 
-  // 드럼: 일반 마디는 킥 6개, 필인 마디는 더블 베이스 드럼 질주 + 탐 필인
-  const kickSteps = isFillBar ? KICK_STEPS_FILL : KICK_STEPS;
-  if (kickSteps.includes(step)) playKick(time);
-  if (SNARE_STEPS.includes(step) && !(isFillBar && step === 12)) playSnare(time);
-  if (isFillBar && step >= 12) playTom(step === 12 ? 62 : step === 13 ? 59 : step === 14 ? 55 : 50, time);
-  if (step === 0 && (bar === 0 || bar === 4)) playCrash(time);
-  if (step % 2 === 0 && !isFillBar) playHiHat(time, step === 14);
-
-  // 베이스: 8분음표로 밀어붙인다
-  if (step % 2 === 0) playBass(rootNote, BGM_STEP_SECONDS * 1.8, time);
-
-  // 기타 리프 (좌우로 나눠 이중 녹음)
-  const riff = isFillBar ? GUITAR_RIFF_FILL : GUITAR_RIFF;
-  const guitarHit = riff[step];
-  if (guitarHit === 2) {
-    const chord = [rootNote + 12, rootNote + 19, rootNote + 24];
-    playGuitarChord(chord, BGM_STEP_SECONDS * 3.4, 0.12, time, -0.55);
-    playGuitarChord(chord, BGM_STEP_SECONDS * 3.4, 0.12, time, 0.55);
-  } else if (guitarHit === 1) {
-    const chug = [rootNote + 12, rootNote + 19];
-    playGuitarChord(chug, BGM_STEP_SECONDS * 0.75, 0.1, time, -0.55);
-    playGuitarChord(chug, BGM_STEP_SECONDS * 0.75, 0.1, time, 0.55);
+  // 류트 아르페지오 (8분음표)
+  if (step % 2 === 0) {
+    const tone = chordTones[LUTE_PATTERN[step / 2]] + (step % 8 === 6 ? 12 : 0);
+    playLute(tone, BGM_STEP_SECONDS * 3, 0.13, time);
   }
+  // 낮은 베이스 류트 (1, 3박)
+  if (step === 0 || step === 8) playLute(rootNote - 12, BGM_STEP_SECONDS * 6, 0.2, time);
 
-  // 스트링 패드: 마디마다 한 번
-  if (step === 0) playStringPad([rootNote + 24, rootNote + 31, rootNote + 36], BGM_STEP_SECONDS * 15.5, time);
+  // 타악기: 프레임 드럼(쿵) / 나무 소리(딱) / 탬버린
+  if (step === 0 || step === 8) playFrameDrum(time, step === 0);
+  if (step === 6 || step === 14) playFrameDrum(time, false);
+  if (step === 4 || step === 12) playWoodTak(time);
+  if (step % 4 === 2) playTambourine(time, 0.12);
+  if (step % 2 === 1) playTambourine(time, 0.05);
 
-  // 리드 기타 멜로디
-  BGM_LEAD_MELODY[bar].forEach(([startStep, midiNote, lengthSteps]) => {
-    if (startStep === step) playLeadGuitar(midiNote, BGM_STEP_SECONDS * lengthSteps * 0.95, time);
+  // 드론 패드: 마디마다 한 번
+  if (step === 0) playDronePad([rootNote, rootNote + 7, rootNote + 12], BGM_STEP_SECONDS * 15.6, 0.04, time);
+
+  // 플루트 선율
+  BGM_MELODY[bar].forEach(([startStep, midiNote, lengthSteps]) => {
+    if (startStep === step) playFlute(midiNote, BGM_STEP_SECONDS * lengthSteps * 0.95, time);
   });
+
+  // 보스전: 전쟁 북 + 저음 호른
+  if (bgmBossMode) {
+    if (step % 2 === 0) playFrameDrum(time, step % 4 === 0);
+    if (step === 0 || step === 8) {
+      playTone({ startFreq: midiToFreq(rootNote - 12), duration: BGM_STEP_SECONDS * 7, type: 'sawtooth', volume: 0.16, filterFreq: 520, startTime: time, bus: bgmGain, reverb: 0.3 });
+    }
+  }
 }
 
 function scheduleBgm() {
@@ -971,11 +1067,37 @@ function stopBgm() {
   bgmTimerId = null;
 }
 
+// 아이템/보스 효과음
+function playItemSound() {
+  [659, 880, 1175].forEach((freq, index) => {
+    playTone({ startFreq: freq, duration: 0.1, type: 'triangle', volume: 0.1, delay: index * 0.06, reverb: 0.3 });
+  });
+  playTone({ startFreq: 90, endFreq: 45, duration: 0.3, type: 'sine', volume: 0.7 });
+}
+function playBossWarningSound() {
+  for (let i = 0; i < 4; i++) {
+    playTone({ startFreq: 330, endFreq: 262, duration: 0.3, type: 'sawtooth', volume: 0.14, delay: i * 0.5, filterFreq: 1400, reverb: 0.3 });
+    playTone({ startFreq: 55, endFreq: 40, duration: 0.4, type: 'sine', volume: 0.8, delay: i * 0.5 });
+  }
+}
+function playBossSpawnSound() {
+  playTone({ startFreq: 80, endFreq: 28, duration: 1.6, type: 'sawtooth', volume: 0.3, filterFreq: 600, reverb: 0.4 });
+  playTone({ startFreq: 50, endFreq: 22, duration: 1.8, type: 'sine', volume: 1.0 });
+  playNoise({ duration: 1.2, volume: 0.4, filterType: 'lowpass', filterStart: 2500, filterEnd: 80, reverb: 0.5 });
+}
+function playBossDefeatSound() {
+  playExplosionSound();
+  [523, 659, 784, 1047, 1319].forEach((freq, index) => {
+    playTone({ startFreq: freq, duration: 0.2, type: 'triangle', volume: 0.12, delay: 0.3 + index * 0.12, reverb: 0.4 });
+  });
+}
+
 // ===================================================================
 //  게임 상태
 // ===================================================================
 let scene = 'title';               // 'title' -> 'story' -> 'play'
-let player, enemies, projectiles, gems, damageTexts, particles, effects, bombs, decals, activeBlades;
+let player, enemies, projectiles, gems, items, damageTexts, particles, effects, bombs, decals, activeBlades;
+let bossSpawned, bossDefeated, bossWarningPlayed, victoryDelay, isVictoryPending;
 let playerStats;
 let level, currentExp, expToNextLevel, killCount;
 let isLevelUpPending, hoveredCardIndex, upgradeChoices;
@@ -1001,6 +1123,7 @@ function resetGame() {
   enemies = [];
   projectiles = [];
   gems = [];
+  items = [];
   damageTexts = [];
   particles = [];
   effects = [];
@@ -1020,6 +1143,8 @@ function resetGame() {
   fireTimer = 0;
   hitStopTimer = 0; hitStopCooldown = 0; shakePower = 0; hurtFlashTimer = 0; zoomPunch = 0; screenFlash = 0;
   comboCount = 0; comboTimer = 0; comboPop = 0; bladeAngle = 0;
+  bossSpawned = false; bossDefeated = false; bossWarningPlayed = false;
+  victoryDelay = 0; isVictoryPending = false; bgmBossMode = false;
   isGameOver = false;
   camera.x = clamp(player.x - CANVAS_WIDTH / 2, 0, WORLD_WIDTH - CANVAS_WIDTH);
   camera.y = clamp(player.y - CANVAS_HEIGHT / 2, 0, WORLD_HEIGHT - CANVAS_HEIGHT);
@@ -1065,6 +1190,11 @@ window.addEventListener('keydown', (event) => {
       if (storyCharCount < getStoryTotalLength()) storyCharCount = getStoryTotalLength();
       else startPlaying();
     }
+    return;
+  }
+  if (isVictoryPending) {
+    if (key === ' ') isVictoryPending = false; // 계속 버티기
+    if (key === 'r') { resetGame(); startBgm(); }
     return;
   }
   if (key === 'r' && isGameOver) {
@@ -1233,21 +1363,167 @@ function spawnEnemy() {
     const inset = WALL_THICKNESS_TILES * TILE_SIZE + 16;
     if (x < inset || x > WORLD_WIDTH - inset || y < inset || y > WORLD_HEIGHT - inset) continue;
 
-    const speed = ENEMY_BASE_SPEED + survivalTime * 0.5 + Math.random() * 15;
-    const hp = ENEMY_BASE_HP + Math.floor(survivalTime / 20) * 5;
-    enemies.push({
-      x, y, speed, hp, flashTimer: 0, squash: 0,
-      knockbackX: 0, knockbackY: 0, bladeCooldown: 0,
-      bobPhase: Math.random() * Math.PI * 2,
-    });
+    spawnEnemyAt(x, y);
     return;
   }
+}
+
+function spawnEnemyAt(x, y) {
+  const speed = ENEMY_BASE_SPEED + survivalTime * 0.5 + Math.random() * 15;
+  const hp = ENEMY_BASE_HP + Math.floor(survivalTime / 20) * 5;
+  enemies.push({
+    x, y, speed, hp, radius: ENEMY_HIT_RADIUS, contactDamage: ENEMY_CONTACT_DAMAGE,
+    flashTimer: 0, squash: 0, knockbackX: 0, knockbackY: 0, bladeCooldown: 0,
+    bobPhase: Math.random() * Math.PI * 2,
+  });
+}
+
+// ===== 보스: 슬라임 킹 =====
+function spawnBoss() {
+  const inset = WALL_THICKNESS_TILES * TILE_SIZE + BOSS_HIT_RADIUS;
+  const x = clamp(camera.x + CANVAS_WIDTH / 2, inset, WORLD_WIDTH - inset);
+  const y = clamp(camera.y + 90, inset, WORLD_HEIGHT - inset);
+  enemies.push({
+    isBoss: true, x, y, speed: BOSS_SPEED, hp: BOSS_HP, maxHp: BOSS_HP,
+    radius: BOSS_HIT_RADIUS, contactDamage: BOSS_CONTACT_DAMAGE,
+    flashTimer: 0, squash: 0, knockbackX: 0, knockbackY: 0, bladeCooldown: 0, bobPhase: 0,
+    slamCooldown: 3, slamWindup: 0, summonCooldown: 6, moveScale: 1,
+  });
+  bossSpawned = true;
+  bgmBossMode = true;
+  addShake(22);
+  screenFlash = 0.6;
+  zoomPunch = 0.08;
+  playBossSpawnSound();
+  spawnParticles(x, y, 60, ['#4ccf6a', '#ffd23f', '#ffffff'], 150, 500, 0.9, 2);
+}
+
+function updateBoss(boss, deltaTime) {
+  boss.slamCooldown -= deltaTime;
+  boss.summonCooldown -= deltaTime;
+  if (boss.slamWindup > 0) { // 내려찍기 예고 중에는 멈춘다
+    boss.slamWindup -= deltaTime;
+    boss.moveScale = 0;
+    if (boss.slamWindup <= 0) bossSlam(boss);
+  } else {
+    boss.moveScale = 1;
+    if (boss.slamCooldown <= 0) {
+      boss.slamWindup = BOSS_SLAM_WINDUP;
+      boss.slamCooldown = BOSS_SLAM_INTERVAL;
+    }
+  }
+  if (boss.summonCooldown <= 0) { // 부하 슬라임 소환
+    boss.summonCooldown = BOSS_SUMMON_INTERVAL;
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2;
+      spawnEnemyAt(boss.x + Math.cos(angle) * 90, boss.y + Math.sin(angle) * 90);
+    }
+    effects.push({ type: 'ring', x: boss.x, y: boss.y, age: 0, life: 0.4, color: '#a8f0b4', maxRadius: 110 });
+  }
+}
+
+function bossSlam(boss) {
+  effects.push({ type: 'ring', x: boss.x, y: boss.y, age: 0, life: 0.5, color: '#ff4d4d', maxRadius: BOSS_SLAM_RADIUS });
+  effects.push({ type: 'explosion', x: boss.x, y: boss.y, age: 0, life: 0.4, maxRadius: BOSS_SLAM_RADIUS * 0.6 });
+  spawnParticles(boss.x, boss.y, 50, ['#4ccf6a', '#ffffff', '#ffd23f'], 200, 600, 0.7, 2);
+  playExplosionSound();
+  addShake(20);
+  zoomPunch = Math.max(zoomPunch, 0.05);
+  if (Math.hypot(player.x - boss.x, player.y - boss.y) < BOSS_SLAM_RADIUS + PLAYER_HIT_RADIUS && player.invincibleTimer <= 0) {
+    hurtPlayer(BOSS_SLAM_DAMAGE);
+  }
+}
+
+function handleBossDefeat(boss) {
+  bossDefeated = true;
+  bgmBossMode = false;
+  for (let i = 0; i < 40; i++) {
+    gems.push({ x: boss.x + (Math.random() - 0.5) * 180, y: boss.y + (Math.random() - 0.5) * 130, isMagnetized: false, bobPhase: Math.random() * 6 });
+  }
+  spawnItem('heal', boss.x - 36, boss.y + 20);
+  spawnItem('magnet', boss.x + 36, boss.y + 20);
+  spawnParticles(boss.x, boss.y, 140, ['#4ccf6a', '#ffd23f', '#ffffff', '#a8f0b4'], 200, 760, 1.3, 2);
+  effects.push({ type: 'explosion', x: boss.x, y: boss.y, age: 0, life: 0.7, maxRadius: 160 });
+  effects.push({ type: 'ring', x: boss.x, y: boss.y, age: 0, life: 0.7, color: '#ffd23f', maxRadius: 260 });
+  screenFlash = 1;
+  zoomPunch = 0.1;
+  addShake(30);
+  hitStopTimer = 0.3;
+  playBossDefeatSound();
+  victoryDelay = 2.2;
+  // 남은 잡몹을 전부 쓸어버린다
+  for (const enemy of enemies) {
+    if (enemy.dead || enemy === boss) continue;
+    damageEnemy(enemy, enemy.hp, { x: enemy.x, y: enemy.y, dirX: 0, dirY: -1, knockback: 300, noHitStop: true });
+  }
+}
+
+// ===== 아이템 =====
+function addFloatingText(x, y, text, color, size = 20) {
+  damageTexts.push({ x, y, driftX: 0, text, isCritical: false, color, size, age: 0 });
+}
+
+function spawnItem(type, x, y) {
+  items.push({ type, x, y, age: 0, bobPhase: Math.random() * 6 });
+}
+
+function dropItemFromEnemy(enemy) {
+  const healChance = player.hp < 40 ? LOW_HP_HEAL_CHANCE : ITEM_DROP_CHANCE.heal;
+  const roll = Math.random();
+  if (roll < healChance) spawnItem('heal', enemy.x, enemy.y);
+  else if (roll < healChance + ITEM_DROP_CHANCE.magnet) spawnItem('magnet', enemy.x, enemy.y);
+  else if (roll < healChance + ITEM_DROP_CHANCE.magnet + ITEM_DROP_CHANCE.flash) spawnItem('flash', enemy.x, enemy.y);
+}
+
+function collectItem(item) {
+  playItemSound();
+  addFloatingText(player.x, player.y - 56, ITEM_DEFS[item.type].name, '#ffffff', 20);
+  if (item.type === 'heal') {
+    const healed = Math.min(ITEM_HEAL_AMOUNT, PLAYER_MAX_HP - player.hp);
+    player.hp += healed;
+    addFloatingText(player.x, player.y - 80, `+${healed} HP`, '#7dff9a', 24);
+    spawnParticles(player.x, player.y, 24, ['#7dff9a', '#ffffff', '#ff6a7a'], 60, 240, 0.8, 2);
+    effects.push({ type: 'ring', x: player.x, y: player.y, age: 0, life: 0.5, color: '#7dff9a', maxRadius: 60 });
+  } else if (item.type === 'magnet') { // 맵에 떨어진 모든 보석이 플레이어에게 날아온다
+    for (const gem of gems) { gem.isMagnetized = true; gem.isFast = true; }
+    effects.push({ type: 'ring', x: player.x, y: player.y, age: 0, life: 0.6, color: '#7fb6ff', maxRadius: 220 });
+    spawnParticles(player.x, player.y, 30, ['#7fb6ff', '#ffffff', '#ff4d5e'], 100, 360, 0.7, 2);
+  } else if (item.type === 'flash') { // 화면 안의 모든 적에게 큰 피해
+    screenFlash = 0.9;
+    addShake(16);
+    playExplosionSound();
+    for (const enemy of enemies) {
+      if (enemy.dead) continue;
+      if (Math.abs(enemy.x - player.x) > CANVAS_WIDTH / 2 + 60 || Math.abs(enemy.y - player.y) > CANVAS_HEIGHT / 2 + 60) continue;
+      damageEnemy(enemy, ITEM_FLASH_DAMAGE * getPowerMultiplier(), { x: enemy.x, y: enemy.y, dirX: 0, dirY: -1, knockback: 500, noHitStop: true });
+    }
+  }
+}
+
+function updateItems(deltaTime) {
+  for (const item of items) {
+    item.age += deltaTime;
+    item.bobPhase += deltaTime * 4;
+    const dx = player.x - item.x, dy = player.y - item.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    if (distance < 90) { // 가까이 가면 슬며시 끌려온다
+      item.x += (dx / distance) * 260 * deltaTime;
+      item.y += (dy / distance) * 260 * deltaTime;
+    }
+    if (distance < ITEM_PICKUP_RADIUS) {
+      item.collected = true;
+      collectItem(item);
+    }
+    if (item.age > ITEM_LIFETIME) item.collected = true;
+  }
+  items = items.filter((item) => !item.collected);
 }
 
 function updateEnemies(deltaTime) {
   spawnTimer -= deltaTime;
   while (spawnTimer <= 0) {
-    if (enemies.length < MAX_ENEMIES) spawnEnemy();
+    const bossIsAlive = bossSpawned && !bossDefeated;
+    if (enemies.length < MAX_ENEMIES && !(bossIsAlive && Math.random() < 0.5)) spawnEnemy();
     spawnInterval = Math.max(SPAWN_INTERVAL_MIN, spawnInterval * SPAWN_INTERVAL_DECAY);
     spawnTimer += spawnInterval;
   }
@@ -1258,8 +1534,10 @@ function updateEnemies(deltaTime) {
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy) || 1;
-    enemy.x += ((dx / distance) * enemy.speed + enemy.knockbackX) * deltaTime;
-    enemy.y += ((dy / distance) * enemy.speed + enemy.knockbackY) * deltaTime;
+    if (enemy.isBoss) updateBoss(enemy, deltaTime);
+    const moveScale = enemy.isBoss ? enemy.moveScale : 1;
+    enemy.x += ((dx / distance) * enemy.speed * moveScale + enemy.knockbackX) * deltaTime;
+    enemy.y += ((dy / distance) * enemy.speed * moveScale + enemy.knockbackY) * deltaTime;
     enemy.knockbackX *= knockbackDecay;
     enemy.knockbackY *= knockbackDecay;
     enemy.squash *= squashDecay;
@@ -1267,8 +1545,8 @@ function updateEnemies(deltaTime) {
     if (enemy.flashTimer > 0) enemy.flashTimer -= deltaTime;
     if (enemy.bladeCooldown > 0) enemy.bladeCooldown -= deltaTime;
 
-    if (distance < PLAYER_HIT_RADIUS + ENEMY_HIT_RADIUS && player.invincibleTimer <= 0) {
-      hurtPlayer(ENEMY_CONTACT_DAMAGE);
+    if (distance < PLAYER_HIT_RADIUS + enemy.radius && player.invincibleTimer <= 0) {
+      hurtPlayer(enemy.contactDamage);
     }
   }
 
@@ -1276,6 +1554,7 @@ function updateEnemies(deltaTime) {
   for (let i = 0; i < enemies.length; i++) {
     for (let j = i + 1; j < enemies.length; j++) {
       const a = enemies[i], b = enemies[j];
+      if (a.isBoss || b.isBoss) continue;
       const dx = b.x - a.x, dy = b.y - a.y;
       const distanceSquared = dx * dx + dy * dy;
       if (distanceSquared >= ENEMY_SEPARATION_DISTANCE * ENEMY_SEPARATION_DISTANCE || distanceSquared === 0) continue;
@@ -1346,14 +1625,14 @@ function damageEnemy(enemy, baseDamage, hit) {
   const damage = Math.round(isCritical ? baseDamage * CRIT_MULTIPLIER : baseDamage);
   enemy.hp -= damage;
   enemy.flashTimer = HIT_FLASH_TIME;
-  enemy.squash = 1;
+  enemy.squash = enemy.isBoss ? 0.25 : 1;
 
-  const knockback = hit.knockback ?? ENEMY_KNOCKBACK_SPEED;
+  const knockback = (hit.knockback ?? ENEMY_KNOCKBACK_SPEED) * (enemy.isBoss ? 0.1 : 1);
   enemy.knockbackX = hit.dirX * knockback;
   enemy.knockbackY = hit.dirY * knockback;
 
   damageTexts.push({
-    x: enemy.x + (Math.random() - 0.5) * 16, y: enemy.y - 24,
+    x: enemy.x + (Math.random() - 0.5) * 16, y: enemy.y - (enemy.isBoss ? 80 : 30),
     driftX: (Math.random() - 0.5) * 40,
     text: isCritical ? `${damage}!` : String(damage), isCritical, age: 0,
   });
@@ -1368,6 +1647,8 @@ function damageEnemy(enemy, baseDamage, hit) {
     comboCount++;
     comboTimer = COMBO_WINDOW;
     comboPop = 1;
+    if (enemy.isBoss) handleBossDefeat(enemy);
+    else dropItemFromEnemy(enemy);
     gems.push({ x: enemy.x, y: enemy.y, isMagnetized: false, bobPhase: Math.random() * Math.PI * 2 });
     spawnParticles(enemy.x, enemy.y, 24, ['#4ccf6a', '#a8f0b4', '#1b4d2b', '#ffffff'], 120, 400, 0.6, 2);
     spawnSlimePuddle(enemy.x, enemy.y);
@@ -1390,7 +1671,7 @@ function damageArea(centerX, centerY, radius, damage, knockback, noHitStop) {
     if (enemy.dead) continue;
     const dx = enemy.x - centerX, dy = enemy.y - centerY;
     const distance = Math.hypot(dx, dy);
-    if (distance > radius + ENEMY_HIT_RADIUS) continue;
+    if (distance > radius + enemy.radius) continue;
     const safeDistance = distance || 1;
     damageEnemy(enemy, damage, { x: enemy.x, y: enemy.y, dirX: dx / safeDistance, dirY: dy / safeDistance, knockback, noHitStop });
   }
@@ -1501,7 +1782,7 @@ function updateSkills(deltaTime) {
           if (enemy.dead || enemy.bladeCooldown > 0) continue;
           const dx = enemy.x - bladeX, dy = enemy.y - bladeY;
           const distance = Math.hypot(dx, dy);
-          if (distance > ENEMY_HIT_RADIUS + 12) continue;
+          if (distance > enemy.radius + 14) continue;
           enemy.bladeCooldown = 0.35;
           playBladeSound();
           damageEnemy(enemy, stats.damage * getPowerMultiplier(),
@@ -1541,7 +1822,7 @@ function updateEffects(deltaTime) {
         if (enemy.dead || effect.hitSet.has(enemy)) continue;
         const dx = enemy.x - effect.x, dy = enemy.y - effect.y;
         const distance = Math.hypot(dx, dy);
-        if (distance > currentRadius + ENEMY_HIT_RADIUS) continue;
+        if (distance > currentRadius + enemy.radius) continue;
         effect.hitSet.add(enemy);
         damageEnemy(enemy, effect.damage, { x: enemy.x, y: enemy.y, dirX: dx / (distance || 1), dirY: dy / (distance || 1), knockback: 640 });
       }
@@ -1564,7 +1845,7 @@ function updateProjectiles(deltaTime) {
     const speed = Math.hypot(projectile.velocityX, projectile.velocityY) || 1;
     for (const enemy of enemies) {
       if (enemy.dead || projectile.hitEnemies.has(enemy)) continue;
-      if (Math.hypot(enemy.x - projectile.x, enemy.y - projectile.y) < ENEMY_HIT_RADIUS + FIREBALL_HIT_RADIUS) {
+      if (Math.hypot(enemy.x - projectile.x, enemy.y - projectile.y) < enemy.radius + FIREBALL_HIT_RADIUS) {
         projectile.hitEnemies.add(enemy);
         damageEnemy(enemy, projectile.damage, {
           x: projectile.x, y: projectile.y,
@@ -1588,8 +1869,9 @@ function updateGems(deltaTime) {
     gem.bobPhase += deltaTime * 5;
 
     if (gem.isMagnetized) {
-      gem.x += (dx / distance) * GEM_MAGNET_SPEED * deltaTime;
-      gem.y += (dy / distance) * GEM_MAGNET_SPEED * deltaTime;
+      const magnetSpeed = gem.isFast ? GEM_MAGNET_SPEED * 2.4 : GEM_MAGNET_SPEED;
+      gem.x += (dx / distance) * magnetSpeed * deltaTime;
+      gem.y += (dy / distance) * magnetSpeed * deltaTime;
     }
     if (distance < GEM_PICKUP_RADIUS) {
       gem.collected = true;
@@ -1636,7 +1918,7 @@ function update(deltaTime) {
   screenFlash = Math.max(0, screenFlash - deltaTime * 2.2);
   comboPop = Math.max(0, comboPop - deltaTime * 5);
   if (hurtFlashTimer > 0) hurtFlashTimer -= deltaTime;
-  if (isLevelUpPending) return; // 레벨업 선택 중에는 일시정지
+  if (isLevelUpPending || isVictoryPending) return; // 레벨업/승리 화면에서는 일시정지
 
   if (isGameOver) {
     updateParticles(deltaTime);
@@ -1652,6 +1934,18 @@ function update(deltaTime) {
   if (hitStopCooldown > 0) hitStopCooldown -= deltaTime;
 
   survivalTime += deltaTime;
+  if (!bossSpawned) { // 보스 등장 경고 -> 등장
+    const secondsToBoss = BOSS_SPAWN_TIME - survivalTime;
+    if (secondsToBoss <= BOSS_WARNING_TIME && !bossWarningPlayed) {
+      bossWarningPlayed = true;
+      playBossWarningSound();
+    }
+    if (secondsToBoss <= 0) spawnBoss();
+  }
+  if (victoryDelay > 0) {
+    victoryDelay -= deltaTime;
+    if (victoryDelay <= 0) isVictoryPending = true;
+  }
   if (comboTimer > 0) {
     comboTimer -= deltaTime;
     if (comboTimer <= 0) comboCount = 0;
@@ -1666,6 +1960,7 @@ function update(deltaTime) {
   updateEffects(deltaTime);
   enemies = enemies.filter((enemy) => !enemy.dead); // 이번 프레임에 죽은 적 정리
   updateGems(deltaTime);
+  updateItems(deltaTime);
   updateDamageTexts(deltaTime);
   updateParticles(deltaTime);
 }
@@ -1752,9 +2047,11 @@ function drawDamageTexts() {
     ctx.globalAlpha = 1 - progress * progress;
     // 크리티컬은 처음에 크게 튀어나왔다가 줄어드는 팝 효과
     const popScale = damageText.isCritical ? 1 + Math.max(0, 0.7 - damageText.age * 4) : 1;
-    const size = Math.round((damageText.isCritical ? 30 : 20) * popScale / 7) * 7;
+    const baseSize = damageText.size ?? (damageText.isCritical ? 30 : 20);
+    const size = Math.round(baseSize * popScale / 7) * 7;
+    const textColor = damageText.color ?? (damageText.isCritical ? '#ff8a3d' : '#ffe14d');
     drawText(damageText.text, damageText.x, damageText.y, size,
-      damageText.isCritical ? '#ff8a3d' : '#ffe14d', 'center', 'middle', damageText.isCritical ? '#4a1200' : '#3a2a00');
+      textColor, 'center', 'middle', damageText.isCritical ? '#4a1200' : '#2a1a00');
   }
   ctx.globalAlpha = 1;
 }
@@ -1870,9 +2167,33 @@ function drawWorld() {
   for (const gem of gems) {
     if (isOnScreen(gem.x, gem.y)) drawSprite(gemSprite, gem.x, gem.y + Math.sin(gem.bobPhase) * 2);
   }
+  for (const item of items) { // 아이템: 은은한 빛 + 위아래로 둥실
+    if (!isOnScreen(item.x, item.y)) continue;
+    if (item.age > ITEM_LIFETIME - 4 && Math.floor(item.age * 8) % 2 === 0) continue; // 사라지기 전 깜빡임
+    const def = ITEM_DEFS[item.type];
+    ctx.fillStyle = `rgba(${def.glow}, ${0.22 + Math.sin(item.bobPhase * 1.5) * 0.08})`;
+    ctx.beginPath();
+    ctx.arc(item.x, item.y + 4, 24, 0, Math.PI * 2);
+    ctx.fill();
+    drawSprite(def.sprite, item.x, item.y + Math.sin(item.bobPhase) * 4 - 4);
+  }
+  for (const enemy of enemies) { // 보스 내려찍기 예고 범위
+    if (!enemy.isBoss || enemy.slamWindup <= 0) continue;
+    const progress = 1 - enemy.slamWindup / BOSS_SLAM_WINDUP;
+    ctx.fillStyle = `rgba(255, 60, 60, ${0.1 + progress * 0.22})`;
+    ctx.beginPath();
+    ctx.arc(enemy.x, enemy.y + 10, BOSS_SLAM_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 90, 90, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(enemy.x, enemy.y + 10, BOSS_SLAM_RADIUS * progress, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   const visibleEnemies = enemies.filter((enemy) => isOnScreen(enemy.x, enemy.y)).sort((a, b) => a.y - b.y);
   for (const enemy of visibleEnemies) {
-    const sprite = enemy.flashTimer > 0 ? slimeFlashSprite : slimeSprite;
+    const isFlashing = enemy.flashTimer > 0;
+    const sprite = enemy.isBoss ? (isFlashing ? bossFlashSprite : bossSprite) : (isFlashing ? slimeFlashSprite : slimeSprite);
     drawSpriteSquashed(sprite, enemy.x, enemy.y + getWalkOffset(enemy.bobPhase),
       1 + 0.4 * enemy.squash, 1 - 0.3 * enemy.squash);
   }
@@ -1880,8 +2201,9 @@ function drawWorld() {
   const isBlinkHidden = player.invincibleTimer > 0 && Math.floor(player.invincibleTimer * 20) % 2 === 0;
   if (!isBlinkHidden) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; // 발밑 그림자
-    ctx.fillRect(Math.round(player.x - 10), Math.round(player.y + 22), 20, 5);
-    const sprite = player.invincibleTimer > HIT_INVINCIBLE_TIME - 0.1 ? playerFlashSprite : playerSprite;
+    ctx.fillRect(Math.round(player.x - 16), Math.round(player.y + 32), 32, 7);
+    let sprite = player.walkTimer > 0 ? playerWalkFrames[Math.floor(player.walkTimer * 10) % 2] : playerSprite;
+    if (player.invincibleTimer > HIT_INVINCIBLE_TIME - 0.1) sprite = playerFlashSprite;
     drawSprite(sprite, player.x, player.y + getWalkOffset(player.walkTimer * 10), player.facingLeft);
   }
 
@@ -2003,6 +2325,20 @@ function drawHud() {
     drawText(`${comboCount}콤보`, CANVAS_WIDTH - 18, 76, comboSize, comboCount >= 10 ? '#ff8a3d' : '#ffe14d', 'right', 'middle', '#3a1400');
   }
 
+  const boss = enemies.find((enemy) => enemy.isBoss);
+  if (boss) { // 보스 체력바
+    const bossBarX = 270, bossBarY = 26, bossBarWidth = 260, bossBarHeight = 14;
+    ctx.fillStyle = '#0c0814';
+    ctx.fillRect(bossBarX - 3, bossBarY - 3, bossBarWidth + 6, bossBarHeight + 6);
+    ctx.fillStyle = '#3d1a1a';
+    ctx.fillRect(bossBarX, bossBarY, bossBarWidth, bossBarHeight);
+    const bossHpWidth = Math.round(bossBarWidth * clamp(boss.hp / boss.maxHp, 0, 1));
+    ctx.fillStyle = '#7a3ad6';
+    ctx.fillRect(bossBarX, bossBarY, bossHpWidth, bossBarHeight);
+    ctx.fillStyle = '#b98cff';
+    ctx.fillRect(bossBarX, bossBarY, bossHpWidth, 3);
+    drawText('슬라임 킹', CANVAS_WIDTH / 2, bossBarY + bossBarHeight + 16, 16, '#ffd23f', 'center');
+  }
   drawText(isMuted ? 'M  소리 꺼짐' : 'M  소리 켜짐', 18, CANVAS_HEIGHT - 22, 13, '#8a8fa8');
   drawSkillSlots();
   drawMinimap();
@@ -2066,6 +2402,29 @@ function drawLevelUpMenu() {
   });
 }
 
+// 보스 등장 5초 전 경고 문구
+function drawBossWarning() {
+  const secondsToBoss = BOSS_SPAWN_TIME - survivalTime;
+  if (bossSpawned || secondsToBoss > BOSS_WARNING_TIME || secondsToBoss <= 0) return;
+  if (Math.floor(survivalTime * 4) % 2 === 0) {
+    drawText('WARNING', CANVAS_WIDTH / 2, 150, 63, '#ff4d4d', 'center', 'middle', '#2a0610');
+    drawText('거대한 무언가가 다가온다...', CANVAS_WIDTH / 2, 205, 18, '#ffd0d0', 'center');
+  }
+}
+
+function drawVictory() {
+  ctx.fillStyle = 'rgba(6, 3, 16, 0.78)';
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  drawText('중세 클리어!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 100, 63, '#ffe14d', 'center', 'middle', '#5a2a00');
+  drawText('슬라임 킹을 쓰러뜨렸다', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 40, 20, '#ffffff', 'center');
+  drawText(`${Math.floor(survivalTime)}초 · ${killCount}마리 처치 · Lv ${level}`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, 18, '#c8cbe0', 'center');
+  drawText('...그런데 하늘에 이상한 균열이 열리고 있다.', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 50, 16, '#9be6ff', 'center');
+  drawText('(다음 시대 업데이트 예정)', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 76, 14, '#8a8fa8', 'center');
+  if (Math.floor(performance.now() / 500) % 2 === 0) {
+    drawText('SPACE 계속 버티기  ·  R 처음부터', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 130, 20, '#ffb627', 'center');
+  }
+}
+
 function drawGameOver() {
   ctx.fillStyle = 'rgba(6, 3, 16, 0.72)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -2099,11 +2458,11 @@ function drawTitleScreen() {
 
   // 아바타 미리보기 (3배 확대) + 슬라임
   const clock = performance.now() / 1000;
-  const previewWidth = playerSprite.width * 2.5, previewHeight = playerSprite.height * 2.5;
-  ctx.drawImage(playerSprite, Math.round(CANVAS_WIDTH / 2 - 90 - previewWidth / 2),
-                Math.round(332 - previewHeight / 2 + getWalkOffset(clock * 6) * 3), previewWidth, previewHeight);
-  drawSprite(slimeSprite, CANVAS_WIDTH / 2 + 90, 360 + getWalkOffset(clock * 6 + 1));
-  drawSprite(fireballSprite, CANVAS_WIDTH / 2 + 10, 340);
+  const previewWidth = playerSprite.width * 2, previewHeight = playerSprite.height * 2;
+  ctx.drawImage(playerSprite, Math.round(CANVAS_WIDTH / 2 - 80 - previewWidth / 2),
+                Math.round(340 - previewHeight / 2 + getWalkOffset(clock * 6) * 2), previewWidth, previewHeight);
+  drawSprite(slimeSprite, CANVAS_WIDTH / 2 + 100, 380 + getWalkOffset(clock * 6 + 1));
+  drawSprite(fireballSprite, CANVAS_WIDTH / 2 + 20, 360);
 
   drawText(`C 눌러서 옷 갈아입기  [${AVATAR_PRESETS[avatarIndex].name}]`, CANVAS_WIDTH / 2, 418, 15, '#c8cbe0', 'center');
 
@@ -2137,7 +2496,9 @@ function render() {
   drawWorld();
   drawScreenFlashes();
   drawHud();
+  drawBossWarning();
   if (isLevelUpPending) drawLevelUpMenu();
+  if (isVictoryPending) drawVictory();
   if (isGameOver) drawGameOver();
 }
 
