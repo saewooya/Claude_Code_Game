@@ -1900,7 +1900,8 @@ const EN_TEXT = {
   '결국 퇴근 못 했다...': "Couldn't clock out after all...", 'R 눌러서 다시 도전': 'Press R to try again',
   'WASD / 방향키 이동 · 공격은 알아서 나간다 · M 소리': 'WASD / Arrows: move  ·  Auto-fire  ·  M: sound',
   'SPACE 눌러서 출발': 'Press SPACE to set out', 'SPACE 건너뛰기': 'SPACE  Skip',
-  '언어': 'Language',
+  '언어': 'Language', '계속하기': 'Resume', '타이틀로 나가기': 'Quit to Title',
+  '드래그 / ← → 조절  ·  위/아래 선택  ·  ESC 닫기': 'Drag / ← → adjust  ·  Up/Down select  ·  ESC close',
 };
 // 숫자가 들어간 문장 규칙 [정규식, 치환 함수]
 const EN_RULES = [
@@ -1962,7 +1963,9 @@ function getTextSprite(text, size, color, outlineColor) {
   if (cached) return cached;
   if (textSpriteCache.size > 600) textSpriteCache.clear();
 
-  const scale = Math.max(1, Math.round(size / 14));
+  // 영문/숫자는 작은 글꼴을 2배 이상 키워 굵은 도트 글씨로, 한글은 가독성을 위해 큰 기준 글꼴을 쓴다
+  const hasHangul = /[가-힣]/.test(text);
+  const scale = hasHangul ? Math.max(1, Math.round(size / 14)) : (size >= 17 ? Math.max(2, Math.round(size / 9.5)) : 1);
   const baseSize = Math.max(9, Math.round(size / scale));
   const font = `bold ${baseSize}px ${TEXT_FONT_FAMILY}`;
   textScratchCtx.font = font;
@@ -2039,64 +2042,81 @@ const panelTexture = (() => {
 let panelTexturePattern = null;
 
 // 장식 프레임 패널: 그림자 + 윤곽 + 입체 테두리 + 안쪽 그라데이션 + 질감 + 모서리 리벳
+// 모서리를 깎아 계단 모양으로 만든 사각형 (도트 UI의 둥근 모서리)
+function notchedRect(x, y, width, height, notch = 2) {
+  ctx.fillRect(x + notch, y, width - notch * 2, height);
+  ctx.fillRect(x, y + notch, width, height - notch * 2);
+  ctx.fillRect(x + 1, y + 1, width - 2, height - 2);
+}
+// 2x2 체커 무늬로 두 색을 섞어 칠한다 (옛 게임의 디더링 그라데이션)
+function ditherRect(x, y, width, height, colorA, colorB) {
+  for (let offsetY = 0; offsetY < height; offsetY += 2) {
+    for (let offsetX = 0; offsetX < width; offsetX += 2) {
+      ctx.fillStyle = ((offsetX + offsetY) / 2) % 2 === 0 ? colorA : colorB;
+      ctx.fillRect(x + offsetX, y + offsetY, Math.min(2, width - offsetX), Math.min(2, height - offsetY));
+    }
+  }
+}
+
+// 굵은 도트 프레임 패널: 깎인 모서리 + 3색 테두리 + 안쪽 디더 음영 + 모서리 리벳
 function drawPanel(x, y, width, height, fillColor = '#1b1822', borderColor = '#a8843c') {
-  const light = adjustColor(borderColor, 0.4), dark = adjustColor(borderColor, -0.5);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-  ctx.fillRect(x + 3, y + 4, width, height);
-  ctx.fillStyle = '#08060d';
-  ctx.fillRect(x - 1, y - 1, width + 2, height + 2);
-  ctx.fillStyle = borderColor;
-  ctx.fillRect(x, y, width, height);
-  ctx.fillStyle = light;
-  ctx.fillRect(x, y, width, 1);
-  ctx.fillRect(x, y, 1, height);
+  const light = adjustColor(borderColor, 0.5), dark = adjustColor(borderColor, -0.55);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.fillRect(x + 4, y + 5, width, height);
+  ctx.fillStyle = '#06040a';
+  notchedRect(x - 2, y - 2, width + 4, height + 4, 4);
   ctx.fillStyle = dark;
-  ctx.fillRect(x, y + height - 1, width, 1);
-  ctx.fillRect(x + width - 1, y, 1, height);
-  ctx.fillStyle = '#08060d';
-  ctx.fillRect(x + 4, y + 4, width - 8, height - 8);
-  const innerX = x + 5, innerY = y + 5, innerWidth = width - 10, innerHeight = height - 10;
-  [adjustColor(fillColor, 0.14), adjustColor(fillColor, 0.05), fillColor, adjustColor(fillColor, -0.18)].forEach((color, index) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(innerX, innerY + Math.floor(innerHeight * index / 4), innerWidth, Math.ceil(innerHeight / 4));
-  });
-  if (!panelTexturePattern) panelTexturePattern = ctx.createPattern(panelTexture, 'repeat');
-  ctx.fillStyle = panelTexturePattern;
+  notchedRect(x, y, width, height, 3);
+  ctx.fillStyle = borderColor;
+  notchedRect(x, y, width - 2, height - 2, 3);
+  ctx.fillStyle = light;
+  ctx.fillRect(x + 3, y, width - 8, 2);
+  ctx.fillRect(x, y + 3, 2, height - 8);
+  ctx.fillStyle = '#06040a';
+  notchedRect(x + 4, y + 4, width - 8, height - 8, 2);
+  const innerX = x + 6, innerY = y + 6, innerWidth = width - 12, innerHeight = height - 12;
+  ctx.fillStyle = fillColor;
   ctx.fillRect(innerX, innerY, innerWidth, innerHeight);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
-  ctx.fillRect(innerX, innerY, innerWidth, 1);
-  [[x + 1, y + 1], [x + width - 4, y + 1], [x + 1, y + height - 4], [x + width - 4, y + height - 4]].forEach(([rivetX, rivetY]) => {
+  const bandHeight = Math.min(8, Math.floor(innerHeight / 3));
+  ditherRect(innerX, innerY, innerWidth, bandHeight, adjustColor(fillColor, 0.16), adjustColor(fillColor, 0.06)); // 윗면 밝은 디더
+  ditherRect(innerX, innerY + innerHeight - bandHeight, innerWidth, bandHeight, adjustColor(fillColor, -0.2), adjustColor(fillColor, -0.08)); // 아랫면 어두운 디더
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.fillRect(innerX, innerY, innerWidth, 2);
+  [[x + 2, y + 2], [x + width - 6, y + 2], [x + 2, y + height - 6], [x + width - 6, y + height - 6]].forEach(([rivetX, rivetY]) => {
+    ctx.fillStyle = dark;
+    ctx.fillRect(rivetX, rivetY, 4, 4);
     ctx.fillStyle = light;
     ctx.fillRect(rivetX, rivetY, 3, 3);
-    ctx.fillStyle = dark;
-    ctx.fillRect(rivetX + 2, rivetY + 2, 1, 1);
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(rivetX + 1, rivetY + 1, 2, 2);
   });
 }
 
 // 입체감 있는 게이지: 틀 + 본색 + 윗면 광택 + 아랫면 그림자 + 눈금
+// 도트 게이지: 깎인 모서리 틀 + 본색 + 디더 광택 + 아랫면 그림자 + 눈금
 function drawBar(x, y, width, height, ratio, baseColor, lightColor, darkColor, segmentCount = 10) {
-  ctx.fillStyle = '#08060d';
-  ctx.fillRect(x - 3, y - 3, width + 6, height + 6);
-  ctx.fillStyle = '#5a4824';
-  ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
-  ctx.fillStyle = '#14101a';
-  ctx.fillRect(x - 1, y - 1, width + 2, height + 2);
+  ctx.fillStyle = '#06040a';
+  notchedRect(x - 4, y - 4, width + 8, height + 8, 3);
+  ctx.fillStyle = '#7a6230';
+  notchedRect(x - 3, y - 3, width + 6, height + 6, 3);
   ctx.fillStyle = '#1d1826';
-  ctx.fillRect(x, y, width, height);
+  notchedRect(x - 1, y - 1, width + 2, height + 2, 2);
   const fillWidth = Math.round(width * clamp(ratio, 0, 1));
   if (fillWidth > 0) {
-    const lightHeight = Math.max(2, Math.round(height * 0.3)), darkHeight = Math.max(2, Math.round(height * 0.25));
+    const lightHeight = Math.max(3, Math.round(height * 0.34)), darkHeight = Math.max(3, Math.round(height * 0.26));
     ctx.fillStyle = baseColor;
     ctx.fillRect(x, y, fillWidth, height);
     ctx.fillStyle = lightColor;
-    ctx.fillRect(x, y, fillWidth, lightHeight);
+    ctx.fillRect(x, y, fillWidth, lightHeight - 2);
+    ditherRect(x, y + lightHeight - 2, fillWidth, 2, lightColor, baseColor);
     ctx.fillStyle = darkColor;
-    ctx.fillRect(x, y + height - darkHeight, fillWidth, darkHeight);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.fillRect(x + 1, y + 1, Math.max(0, fillWidth - 2), 1);
+    ctx.fillRect(x, y + height - darkHeight + 2, fillWidth, darkHeight - 2);
+    ditherRect(x, y + height - darkHeight, fillWidth, 2, baseColor, darkColor);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.fillRect(x + 2, y + 1, Math.max(0, fillWidth - 4), 1);
   }
-  ctx.fillStyle = 'rgba(8, 6, 13, 0.5)';
-  for (let i = 1; i < segmentCount; i++) ctx.fillRect(x + Math.round(width * i / segmentCount), y, 1, height);
+  ctx.fillStyle = 'rgba(6, 4, 10, 0.55)';
+  for (let i = 1; i < segmentCount; i++) ctx.fillRect(x + Math.round(width * i / segmentCount), y, 2, height);
 }
 
 function formatTime(seconds) {
@@ -2250,7 +2270,7 @@ const MASTER_VOLUME = 0.85;
 
 // 음량 설정 (배경음악 / 효과음). 브라우저에 저장되어 다음 접속에도 유지된다.
 const SETTINGS_KEY = 'pixelSurvivalSettings';
-const settings = { bgmVolume: 0.6, sfxVolume: 0.8, language: (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en' };
+const settings = { bgmVolume: 0.6, sfxVolume: 0.8, language: 'en' };
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
@@ -2624,8 +2644,14 @@ window.addEventListener('keydown', (event) => {
   if (key === 'escape') { isSettingsOpen = !isSettingsOpen; return; }
   if (isSettingsOpen) { // 설정 화면: ↑↓ 항목 선택, ←→ 음량 조절
     if (key === 'arrowup') settingsRow = Math.max(0, settingsRow - 1);
-    if (key === 'arrowdown') settingsRow = Math.min(2, settingsRow + 1);
-    if ((key === 'arrowleft' || key === 'arrowright') && settingsRow === 2) {
+    if (key === 'arrowdown') settingsRow = Math.min(3, settingsRow + 1);
+    if (key === 'enter' || key === ' ') { // 버튼 줄에서 실행
+      if (settingsRow === 3) activateMenuButton(MENU_BUTTONS[settingsButtonIndex].id);
+      return;
+    }
+    if ((key === 'arrowleft' || key === 'arrowright') && settingsRow === 3) {
+      settingsButtonIndex = key === 'arrowleft' ? 0 : 1;
+    } else if ((key === 'arrowleft' || key === 'arrowright') && settingsRow === 2) {
       setLanguage(key === 'arrowleft' ? 'ko' : 'en');
     } else if (key === 'arrowleft' || key === 'arrowright') {
       const settingKey = SETTINGS_ROWS[settingsRow].key;
@@ -2675,6 +2701,8 @@ canvas.addEventListener('mousedown', (event) => {
   if (!isSettingsOpen) return;
   const point = getCanvasPoint(event);
   const sliderIndex = getSliderIndexAt(point);
+  const menuButtonId = getMenuButtonAt(point);
+  if (menuButtonId) { settingsRow = 3; settingsButtonIndex = menuButtonId === 'quit' ? 1 : 0; activateMenuButton(menuButtonId); return; }
   const languageCode = getLanguageButtonAt(point);
   if (languageCode) { setLanguage(languageCode); settingsRow = 2; return; }
   if (sliderIndex >= 0) {
@@ -2698,11 +2726,36 @@ canvas.addEventListener('click', (event) => {
 const SETTINGS_ROWS = [{ label: '배경음악', key: 'bgmVolume' }, { label: '효과음', key: 'sfxVolume' }];
 const SLIDER_X = 290 + UI_OFFSET_X, SLIDER_WIDTH = 270, SLIDER_ROW_Y = [250 + UI_OFFSET_Y, 310 + UI_OFFSET_Y];
 const LANGUAGE_ROW_Y = 372 + UI_OFFSET_Y;
+const MENU_BUTTON_Y = 440 + UI_OFFSET_Y;
+const MENU_BUTTONS = [{ id: 'resume', label: '계속하기' }, { id: 'quit', label: '타이틀로 나가기' }];
+const MENU_BUTTON_WIDTH = 170, MENU_BUTTON_HEIGHT = 38;
+let settingsButtonIndex = 0;
+function getMenuButtonX(index) {
+  return CANVAS_WIDTH / 2 - MENU_BUTTON_WIDTH - 8 + index * (MENU_BUTTON_WIDTH + 16);
+}
+function getMenuButtonAt(point) {
+  for (let index = 0; index < MENU_BUTTONS.length; index++) {
+    const buttonX = getMenuButtonX(index);
+    if (point.x >= buttonX && point.x <= buttonX + MENU_BUTTON_WIDTH &&
+        point.y >= MENU_BUTTON_Y - MENU_BUTTON_HEIGHT / 2 && point.y <= MENU_BUTTON_Y + MENU_BUTTON_HEIGHT / 2) return MENU_BUTTONS[index].id;
+  }
+  return null;
+}
+// 진행 중인 판을 끝내고 타이틀 화면으로 돌아간다 (음악은 계속 재생)
+function quitToTitle() {
+  isSettingsOpen = false;
+  scene = 'title';
+  resetGame();
+}
+function activateMenuButton(buttonId) {
+  if (buttonId === 'resume') isSettingsOpen = false;
+  else if (buttonId === 'quit') quitToTitle();
+}
 const LANGUAGE_BUTTONS = [{ code: 'ko', label: '한국어' }, { code: 'en', label: 'English' }];
 const LANGUAGE_BUTTON_WIDTH = 124, LANGUAGE_BUTTON_HEIGHT = 32;
 function getLanguageButtonAt(point) {
   for (let index = 0; index < LANGUAGE_BUTTONS.length; index++) {
-    const buttonX = SLIDER_X + index * (LANGUAGE_BUTTON_WIDTH + 16);
+    const buttonX = SLIDER_X + 14 + index * (LANGUAGE_BUTTON_WIDTH + 16);
     if (point.x >= buttonX && point.x <= buttonX + LANGUAGE_BUTTON_WIDTH &&
         point.y >= LANGUAGE_ROW_Y - LANGUAGE_BUTTON_HEIGHT / 2 && point.y <= LANGUAGE_ROW_Y + LANGUAGE_BUTTON_HEIGHT / 2) return LANGUAGE_BUTTONS[index].code;
   }
@@ -2732,34 +2785,50 @@ function setSliderFromPoint(sliderIndex, point) {
 function drawSettingsMenu() {
   ctx.fillStyle = 'rgba(4, 3, 10, 0.72)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawPanel(190 + UI_OFFSET_X, 150 + UI_OFFSET_Y, 420, 310);
-  drawText('설정', CANVAS_WIDTH / 2, 188 + UI_OFFSET_Y, 28, '#e6c35a', 'center');
+  drawPanel(190 + UI_OFFSET_X, 150 + UI_OFFSET_Y, 420, 380);
+  drawText('설정', CANVAS_WIDTH / 2, 190 + UI_OFFSET_Y, 30, '#e6c35a', 'center');
   SETTINGS_ROWS.forEach((row, index) => {
     const rowY = SLIDER_ROW_Y[index];
     const value = settings[row.key];
     const isSelected = index === settingsRow;
     drawText(row.label, 214 + UI_OFFSET_X, rowY, 16, isSelected ? '#e6c35a' : '#b8b4a8');
-    ctx.fillStyle = '#0c0814';
-    ctx.fillRect(SLIDER_X - 3, rowY - 7, SLIDER_WIDTH + 6, 14);
+    ctx.fillStyle = '#06040a';
+    notchedRect(SLIDER_X - 4, rowY - 9, SLIDER_WIDTH + 8, 18, 3);
     ctx.fillStyle = '#2a2430';
-    ctx.fillRect(SLIDER_X, rowY - 4, SLIDER_WIDTH, 8);
+    ctx.fillRect(SLIDER_X, rowY - 5, SLIDER_WIDTH, 10);
     ctx.fillStyle = isSelected ? '#d9a441' : '#8a7a4a';
-    ctx.fillRect(SLIDER_X, rowY - 4, Math.round(SLIDER_WIDTH * value), 8);
-    ctx.fillStyle = '#e8e2d0'; // 손잡이
-    ctx.fillRect(Math.round(SLIDER_X + SLIDER_WIDTH * value) - 4, rowY - 11, 8, 22);
+    ctx.fillRect(SLIDER_X, rowY - 5, Math.round(SLIDER_WIDTH * value), 10);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.fillRect(SLIDER_X, rowY - 5, Math.round(SLIDER_WIDTH * value), 2);
+    const knobX = Math.round(SLIDER_X + SLIDER_WIDTH * value);
+    ctx.fillStyle = '#06040a';
+    ctx.fillRect(knobX - 6, rowY - 13, 12, 26);
+    ctx.fillStyle = '#e8e2d0';
+    ctx.fillRect(knobX - 5, rowY - 12, 10, 24);
+    ctx.fillStyle = '#a89c80';
+    ctx.fillRect(knobX + 2, rowY - 12, 3, 24);
     drawText(`${Math.round(value * 100)}`, SLIDER_X + SLIDER_WIDTH + 46, rowY, 16, '#ffffff', 'right');
   });
   // 언어 선택 버튼
   drawText('언어', 214 + UI_OFFSET_X, LANGUAGE_ROW_Y, 16, settingsRow === 2 ? '#e6c35a' : '#b8b4a8');
   LANGUAGE_BUTTONS.forEach((button, index) => {
-    const buttonX = SLIDER_X + index * (LANGUAGE_BUTTON_WIDTH + 16);
+    const buttonX = SLIDER_X + 14 + index * (LANGUAGE_BUTTON_WIDTH + 16);
     const isActive = settings.language === button.code;
     drawPanel(buttonX, LANGUAGE_ROW_Y - LANGUAGE_BUTTON_HEIGHT / 2, LANGUAGE_BUTTON_WIDTH, LANGUAGE_BUTTON_HEIGHT,
       isActive ? '#2a2236' : '#14111a', isActive ? '#e6c35a' : '#5a4a2a');
     drawText(button.label, buttonX + LANGUAGE_BUTTON_WIDTH / 2, LANGUAGE_ROW_Y, 15, isActive ? '#ffffff' : '#8a8678', 'center');
   });
-  drawText(isMuted ? '전체 음소거 중 (M)' : 'M 전체 음소거', CANVAS_WIDTH / 2, 420 + UI_OFFSET_Y, 13, '#8a8678', 'center');
-  drawText('드래그 / ← → 조절  ·  ESC 닫기', CANVAS_WIDTH / 2, 440 + UI_OFFSET_Y, 13, '#8a8678', 'center');
+  // 계속하기 / 타이틀로 나가기
+  MENU_BUTTONS.forEach((button, index) => {
+    const buttonX = getMenuButtonX(index);
+    const isSelected = settingsRow === 3 && settingsButtonIndex === index;
+    const isQuit = button.id === 'quit';
+    drawPanel(buttonX, MENU_BUTTON_Y - MENU_BUTTON_HEIGHT / 2, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT,
+      isQuit ? '#2a1016' : '#1b1a28', isSelected ? '#ffe27a' : (isQuit ? '#8a3a44' : '#a8843c'));
+    drawText(button.label, buttonX + MENU_BUTTON_WIDTH / 2, MENU_BUTTON_Y, 15, isSelected ? '#ffffff' : '#d8d0bc', 'center');
+  });
+  drawText(isMuted ? '전체 음소거 중 (M)' : 'M 전체 음소거', CANVAS_WIDTH / 2, 492 + UI_OFFSET_Y, 13, '#8a8678', 'center');
+  drawText('드래그 / ← → 조절  ·  위/아래 선택  ·  ESC 닫기', CANVAS_WIDTH / 2, 512 + UI_OFFSET_Y, 13, '#8a8678', 'center');
 }
 
 // ===== 레벨업 =====
