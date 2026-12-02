@@ -1900,6 +1900,7 @@ const EN_TEXT = {
   '결국 퇴근 못 했다...': "Couldn't clock out after all...", 'R 눌러서 다시 도전': 'Press R to try again',
   'WASD / 방향키 이동 · 공격은 알아서 나간다 · M 소리': 'WASD / Arrows: move  ·  Auto-fire  ·  M: sound',
   'SPACE 눌러서 출발': 'Press SPACE to set out', 'SPACE 건너뛰기': 'SPACE  Skip',
+  '1인 개발 · 퇴근 후에 만든 직장인의 게임': 'Solo-developed by a Korean office worker, after work',
   '언어': 'Language', '계속하기': 'Resume', '타이틀로 나가기': 'Quit to Title',
   '드래그 / ← → 조절  ·  위/아래 선택  ·  ESC 닫기': 'Drag / ← → adjust  ·  Up/Down select  ·  ESC close',
 };
@@ -4588,6 +4589,7 @@ function drawTitleScreen() {
   drawText('WASD / 방향키 이동 · 공격은 알아서 나간다 · M 소리', CANVAS_WIDTH / 2, 262, 14, '#a89a7a', 'center');
   // 언어 안내와 BGM 표기
   drawText(settings.language === 'ko' ? 'L   [한국어]  English' : 'L   한국어  [English]', 44, CANVAS_HEIGHT - 30, 14, '#e6c35a');
+  drawText('1인 개발 · 퇴근 후에 만든 직장인의 게임', CANVAS_WIDTH - 44, CANVAS_HEIGHT - 52, 12, '#b8a888', 'right');
   drawText('BGM  Beneath the Fallen Spires', CANVAS_WIDTH - 44, CANVAS_HEIGHT - 30, 12, '#8a7a68', 'right');
   drawOrnateFrame();
 }
