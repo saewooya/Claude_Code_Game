@@ -1865,6 +1865,88 @@ const ITEM_DEFS = {
 };
 
 // ===================================================================
+//  언어 전환 (한국어 / English)
+//  게임의 모든 글자는 drawText()를 거치므로, 여기서 한 번에 번역한다.
+//  한국어 원문을 키로 쓰는 사전 + 숫자가 섞인 문장용 규칙으로 구성.
+// ===================================================================
+const EN_TEXT = {
+  '중세': 'Medieval',
+  '야근 3일차. 횡단보도에서 눈 한 번 감았다 떴더니': 'Day 3 of overtime. I blinked at a crosswalk, and when I opened my eyes--',
+  '...어라? 여긴 우리 회사 앞이 아닌데.': "...Huh? This isn't the front of my office.",
+  '성벽에, 말발굽 소리에, 발밑엔 웬 젤리가 꿈틀댄다.': 'Castle walls. Hoofbeats. And something jelly-like wriggling at my feet.',
+  '박쥐에 늑대에 걸어 다니는 해골까지... 텃세가 장난 아니다.': 'Bats, wolves, even walking skeletons... what a rough welcome.',
+  '일단 살아남자. 그래야 퇴근하지.': 'Whatever. Survive first. Then clock out.',
+  '야근러 (기본)': 'Overtime Worker (Default)', '황갈 · 올리브': 'Brown · Olive', '은발 · 블랙': 'Silver · Black', '적발 · 버건디': 'Red · Burgundy',
+  '슬라임': 'Slime', '박쥐': 'Bat', '박쥐 떼가 몰려온다!': 'A swarm of bats is coming!',
+  '해골 병사': 'Skeleton Soldier', '해골 병사 — 쓰러져도 다시 일어난다': 'Skeleton Soldier -- rises again after falling',
+  '늑대': 'Wolf', '굶주린 늑대 — 돌진을 조심해!': 'Hungry Wolf -- watch out for the charge!',
+  '유령': 'Ghost', '떠도는 유령 — 느릿하게 스며든다': 'Wandering Ghost -- it seeps in slowly',
+  '타락한 기사': 'Corrupted Knight', '타락한 기사 — 매우 단단하다!': 'Corrupted Knight -- extremely tough!',
+  '회복 물약': 'Healing Potion', '자석': 'Magnet', '섬광탄': 'Flash Bomb',
+  '낙뢰': 'Lightning Strike', '회전 칼날': 'Orbiting Blades', '충격파': 'Shockwave', '사방으로 밀쳐내기': 'Knocks everything back',
+  '산탄 화살': 'Scatter Arrows', '폭탄': 'Bomb', '던지면 쾅! 범위 폭발': 'Thrown, then BOOM: area blast',
+  '빨라지는 손': 'Quick Hands', '공격·스킬 쿨타임 15% 감소': 'Attack & skill cooldown -15%',
+  '묵직한 한 방': 'Heavy Hitter', '공격력 +10': 'Attack +10', '(스킬 피해도 같이 증가)': '(also boosts skill damage)',
+  '가벼운 발걸음': 'Light Feet', '이동속도 15% 증가': 'Move speed +15%',
+  '배경음악': 'Music', '효과음': 'SFX', '설정': 'Settings', '전체 음소거 중 (M)': 'Muted (M)', 'M 전체 음소거': 'M  Mute all',
+  '드래그 / ← → 조절  ·  ESC 닫기': 'Drag / ← → adjust  ·  ESC close', '빈 칸': 'Empty', '슬라임 킹': 'Slime King',
+  'M 소리 꺼짐 · ESC 설정': 'M Sound off · ESC Settings', 'M 소리 · ESC 설정': 'M Sound · ESC Settings',
+  '능력치': 'Stat', '새 스킬': 'New Skill', '스킬 강화': 'Skill Up',
+  '거대한 무언가가 다가온다...': 'Something huge is approaching...',
+  '중세 클리어!': 'MEDIEVAL AGE CLEARED!', '슬라임 킹을 쓰러뜨렸다': 'You defeated the Slime King',
+  '...그런데 하늘에 이상한 균열이 열리고 있다.': '...But a strange rift is opening in the sky.',
+  '(다음 시대 업데이트 예정)': '(Next era coming in a future update)',
+  'SPACE 계속 버티기  ·  R 처음부터': 'SPACE  Keep surviving  ·  R  Start over',
+  '결국 퇴근 못 했다...': "Couldn't clock out after all...", 'R 눌러서 다시 도전': 'Press R to try again',
+  'WASD / 방향키 이동 · 공격은 알아서 나간다 · M 소리': 'WASD / Arrows: move  ·  Auto-fire  ·  M: sound',
+  'SPACE 눌러서 출발': 'Press SPACE to set out', 'SPACE 건너뛰기': 'SPACE  Skip',
+  '언어': 'Language',
+};
+// 숫자가 들어간 문장 규칙 [정규식, 치환 함수]
+const EN_RULES = [
+  [/^번개 (\d+)줄기$/, (m) => `${m[1]} lightning bolts`],
+  [/^피해 (\d+)$/, (m) => `Damage ${m[1]}`],
+  [/^칼날 (\d+)개 회전$/, (m) => `${m[1]} blades orbit you`],
+  [/^접촉 피해 (\d+)$/, (m) => `Contact damage ${m[1]}`],
+  [/^피해 (\d+) · 범위 (\d+)$/, (m) => `Damage ${m[1]} · Range ${m[2]}`],
+  [/^부채꼴로 화살 (\d+)발$/, (m) => `Fan of ${m[1]} arrows`],
+  [/^피해 (\d+) · 관통 (\d+)$/, (m) => `Damage ${m[1]} · Pierce ${m[2]}`],
+  [/^(.+) · (\d+)시대 {4}처치 (\d+)$/, (m) => `${tr(m[1])} · Era ${m[2]}    Kills ${m[3]}`],
+  [/^(\d+)콤보$/, (m) => `${m[1]} COMBO`],
+  [/^Lv (\d+) · 하나 골라라 \(클릭 \/ 1 2 3\)$/, (m) => `Lv ${m[1]} · Pick one (click / 1 2 3)`],
+  [/^(\d\d:\d\d) {2}· {2}(\d+)마리 처치 {2}· {2}Lv (\d+)$/, (m) => `${m[1]}  ·  ${m[2]} kills  ·  Lv ${m[3]}`],
+  [/^(\d\d:\d\d) 버팀$/, (m) => `Survived ${m[1]}`],
+  [/^(\d+)마리 처치 {2}· {2}Lv (\d+)$/, (m) => `${m[1]} kills  ·  Lv ${m[2]}`],
+  [/^시대 (\d+) · (.+)편 \((.+)\)$/, (m) => `ERA ${m[1]} · ${m[3]}`],
+  [/^시대 (\d+) · (.+)$/, (m) => `Era ${m[1]} · ${tr(m[2])}`],
+  [/^C 눌러서 복장 변경 {2}\[(.+)\]$/, (m) => `C  Change outfit  [${tr(m[1])}]`],
+];
+function tr(text) {
+  if (settings.language !== 'en') return text;
+  if (EN_TEXT[text] !== undefined) return EN_TEXT[text];
+  for (const [pattern, convert] of EN_RULES) {
+    const match = text.match(pattern);
+    if (match) return convert(match);
+  }
+  return text;
+}
+const PAGE_HINTS = {
+  ko: 'WASD / 방향키: 이동 · 공격은 자동 · 레벨업: 클릭 또는 1/2/3 · M: 소리 · ESC: 설정 · L: 언어 · R: 재시작',
+  en: 'WASD / Arrow keys: Move · Auto-fire · Level-up: click or 1/2/3 · M: Mute · ESC: Settings · L: Language · R: Restart',
+};
+// 페이지 아래 안내문과 문서 언어를 현재 언어에 맞춘다
+function applyLanguage() {
+  document.documentElement.lang = settings.language;
+  const hint = document.querySelector('.hint');
+  if (hint) hint.textContent = PAGE_HINTS[settings.language];
+}
+function setLanguage(language) {
+  settings.language = language;
+  saveSettings();
+  applyLanguage();
+}
+
+// ===================================================================
 //  도트 글꼴 렌더러
 //  시스템 글꼴로 작게 그린 뒤 픽셀을 이진화하고 정수배로 키워서
 //  한글까지 도트처럼 보이게 한다 (외부 글꼴 파일 없음).
@@ -1925,7 +2007,7 @@ function getTextSprite(text, size, color, outlineColor) {
 
 // align: 'left' | 'center' | 'right', baseline: 'top' | 'middle'
 function drawText(text, x, y, size = 16, color = '#ffffff', align = 'left', baseline = 'middle', outlineColor = '#1a1224') {
-  const sprite = getTextSprite(String(text), size, color, outlineColor);
+  const sprite = getTextSprite(tr(String(text)), size, color, outlineColor);
   let drawX = x;
   if (align === 'center') drawX = x - sprite.width / 2;
   else if (align === 'right') drawX = x - sprite.width;
@@ -2168,13 +2250,14 @@ const MASTER_VOLUME = 0.85;
 
 // 음량 설정 (배경음악 / 효과음). 브라우저에 저장되어 다음 접속에도 유지된다.
 const SETTINGS_KEY = 'pixelSurvivalSettings';
-const settings = { bgmVolume: 0.6, sfxVolume: 0.8 };
+const settings = { bgmVolume: 0.6, sfxVolume: 0.8, language: (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en' };
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
     if (saved && typeof saved === 'object') {
       if (typeof saved.bgmVolume === 'number') settings.bgmVolume = clamp(saved.bgmVolume, 0, 1);
       if (typeof saved.sfxVolume === 'number') settings.sfxVolume = clamp(saved.sfxVolume, 0, 1);
+      if (saved.language === 'ko' || saved.language === 'en') settings.language = saved.language;
     }
   } catch (error) { /* 저장소를 쓸 수 없어도 기본값으로 동작 */ }
 }
@@ -2186,6 +2269,7 @@ function applyVolumes() {
   if (sfxGain) sfxGain.gain.value = settings.sfxVolume;
 }
 loadSettings();
+applyLanguage();
 const lastPlayedTime = {};
 
 function activateAudio() {
@@ -2526,7 +2610,7 @@ function startPlaying() {
   startBgm();
 }
 function getStoryTotalLength() {
-  return currentEra.storyLines.join('\n').length;
+  return currentEra.storyLines.map((line) => tr(line)).join('\n').length;
 }
 
 window.addEventListener('keydown', (event) => {
@@ -2536,11 +2620,14 @@ window.addEventListener('keydown', (event) => {
   activateAudio();
   if (!isGameOver) startBgm();
   if (key === 'm') toggleMute();
+  if (key === 'l') { setLanguage(settings.language === 'ko' ? 'en' : 'ko'); return; }
   if (key === 'escape') { isSettingsOpen = !isSettingsOpen; return; }
   if (isSettingsOpen) { // 설정 화면: ↑↓ 항목 선택, ←→ 음량 조절
-    if (key === 'arrowup') settingsRow = 0;
-    if (key === 'arrowdown') settingsRow = 1;
-    if (key === 'arrowleft' || key === 'arrowright') {
+    if (key === 'arrowup') settingsRow = Math.max(0, settingsRow - 1);
+    if (key === 'arrowdown') settingsRow = Math.min(2, settingsRow + 1);
+    if ((key === 'arrowleft' || key === 'arrowright') && settingsRow === 2) {
+      setLanguage(key === 'arrowleft' ? 'ko' : 'en');
+    } else if (key === 'arrowleft' || key === 'arrowright') {
       const settingKey = SETTINGS_ROWS[settingsRow].key;
       settings[settingKey] = clamp(Math.round((settings[settingKey] + (key === 'arrowright' ? 0.05 : -0.05)) * 20) / 20, 0, 1);
       saveSettings();
@@ -2588,6 +2675,8 @@ canvas.addEventListener('mousedown', (event) => {
   if (!isSettingsOpen) return;
   const point = getCanvasPoint(event);
   const sliderIndex = getSliderIndexAt(point);
+  const languageCode = getLanguageButtonAt(point);
+  if (languageCode) { setLanguage(languageCode); settingsRow = 2; return; }
   if (sliderIndex >= 0) {
     draggingSlider = sliderIndex;
     settingsRow = sliderIndex;
@@ -2607,7 +2696,18 @@ canvas.addEventListener('click', (event) => {
 
 // ===== 설정(음량) 화면 =====
 const SETTINGS_ROWS = [{ label: '배경음악', key: 'bgmVolume' }, { label: '효과음', key: 'sfxVolume' }];
-const SLIDER_X = 290 + UI_OFFSET_X, SLIDER_WIDTH = 270, SLIDER_ROW_Y = [262 + UI_OFFSET_Y, 332 + UI_OFFSET_Y];
+const SLIDER_X = 290 + UI_OFFSET_X, SLIDER_WIDTH = 270, SLIDER_ROW_Y = [250 + UI_OFFSET_Y, 310 + UI_OFFSET_Y];
+const LANGUAGE_ROW_Y = 372 + UI_OFFSET_Y;
+const LANGUAGE_BUTTONS = [{ code: 'ko', label: '한국어' }, { code: 'en', label: 'English' }];
+const LANGUAGE_BUTTON_WIDTH = 124, LANGUAGE_BUTTON_HEIGHT = 32;
+function getLanguageButtonAt(point) {
+  for (let index = 0; index < LANGUAGE_BUTTONS.length; index++) {
+    const buttonX = SLIDER_X + index * (LANGUAGE_BUTTON_WIDTH + 16);
+    if (point.x >= buttonX && point.x <= buttonX + LANGUAGE_BUTTON_WIDTH &&
+        point.y >= LANGUAGE_ROW_Y - LANGUAGE_BUTTON_HEIGHT / 2 && point.y <= LANGUAGE_ROW_Y + LANGUAGE_BUTTON_HEIGHT / 2) return LANGUAGE_BUTTONS[index].code;
+  }
+  return null;
+}
 
 function getCanvasPoint(mouseEvent) {
   const rect = canvas.getBoundingClientRect();
@@ -2632,8 +2732,8 @@ function setSliderFromPoint(sliderIndex, point) {
 function drawSettingsMenu() {
   ctx.fillStyle = 'rgba(4, 3, 10, 0.72)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawPanel(190 + UI_OFFSET_X, 160 + UI_OFFSET_Y, 420, 250);
-  drawText('설정', CANVAS_WIDTH / 2, 196 + UI_OFFSET_Y, 28, '#e6c35a', 'center');
+  drawPanel(190 + UI_OFFSET_X, 150 + UI_OFFSET_Y, 420, 310);
+  drawText('설정', CANVAS_WIDTH / 2, 188 + UI_OFFSET_Y, 28, '#e6c35a', 'center');
   SETTINGS_ROWS.forEach((row, index) => {
     const rowY = SLIDER_ROW_Y[index];
     const value = settings[row.key];
@@ -2649,8 +2749,17 @@ function drawSettingsMenu() {
     ctx.fillRect(Math.round(SLIDER_X + SLIDER_WIDTH * value) - 4, rowY - 11, 8, 22);
     drawText(`${Math.round(value * 100)}`, SLIDER_X + SLIDER_WIDTH + 46, rowY, 16, '#ffffff', 'right');
   });
-  drawText(isMuted ? '전체 음소거 중 (M)' : 'M 전체 음소거', CANVAS_WIDTH / 2, 372 + UI_OFFSET_Y, 13, '#8a8678', 'center');
-  drawText('드래그 / ← → 조절  ·  ESC 닫기', CANVAS_WIDTH / 2, 392 + UI_OFFSET_Y, 13, '#8a8678', 'center');
+  // 언어 선택 버튼
+  drawText('언어', 214 + UI_OFFSET_X, LANGUAGE_ROW_Y, 16, settingsRow === 2 ? '#e6c35a' : '#b8b4a8');
+  LANGUAGE_BUTTONS.forEach((button, index) => {
+    const buttonX = SLIDER_X + index * (LANGUAGE_BUTTON_WIDTH + 16);
+    const isActive = settings.language === button.code;
+    drawPanel(buttonX, LANGUAGE_ROW_Y - LANGUAGE_BUTTON_HEIGHT / 2, LANGUAGE_BUTTON_WIDTH, LANGUAGE_BUTTON_HEIGHT,
+      isActive ? '#2a2236' : '#14111a', isActive ? '#e6c35a' : '#5a4a2a');
+    drawText(button.label, buttonX + LANGUAGE_BUTTON_WIDTH / 2, LANGUAGE_ROW_Y, 15, isActive ? '#ffffff' : '#8a8678', 'center');
+  });
+  drawText(isMuted ? '전체 음소거 중 (M)' : 'M 전체 음소거', CANVAS_WIDTH / 2, 420 + UI_OFFSET_Y, 13, '#8a8678', 'center');
+  drawText('드래그 / ← → 조절  ·  ESC 닫기', CANVAS_WIDTH / 2, 440 + UI_OFFSET_Y, 13, '#8a8678', 'center');
 }
 
 // ===== 레벨업 =====
@@ -4227,80 +4336,219 @@ function drawGameOver() {
   ctx.restore();
 }
 
-// 타이틀/스토리 배경: 월드에서 가장 가까운 '무너진 아치'가 한가운데 보이도록 카메라를 잡는다
-function findMenuView() {
-  for (let tileY = 6; tileY < WORLD_TILES_Y - 6; tileY++) {
-    for (let tileX = 8; tileX < WORLD_TILES_X - 8; tileX++) {
-      const prop = getPropAt(tileX, tileY);
-      if (prop && prop.kind === 'arch') return { x: prop.x - CANVAS_WIDTH / 2, y: prop.y - CANVAS_HEIGHT * 0.62 };
-    }
+// ===== 타이틀 / 스토리 화면: 핏빛 달 아래 폐허와 실루엣 =====
+// 저해상도(1/4) 캔버스에 달과 폐허 도시를 그린 뒤 4배로 키워 굵은 도트 느낌을 낸다.
+function createTitleBackdrop() {
+  const lowWidth = CANVAS_WIDTH / 4, lowHeight = CANVAS_HEIGHT / 4;
+  const backdrop = document.createElement('canvas');
+  backdrop.width = lowWidth;
+  backdrop.height = lowHeight;
+  const g = backdrop.getContext('2d');
+  const random = createRandom(2024);
+  for (let y = 0; y < lowHeight; y++) { // 위는 칠흑, 아래로 갈수록 붉은 어둠
+    const t = y / lowHeight;
+    g.fillStyle = `rgb(${Math.round(16 + t * 52)}, ${Math.round(3 + t * 6)}, ${Math.round(10 + t * 14)})`;
+    g.fillRect(0, y, lowWidth, 1);
   }
-  return { x: WORLD_WIDTH / 2 - CANVAS_WIDTH / 2, y: WORLD_HEIGHT / 2 - CANVAS_HEIGHT / 2 };
+  const moonX = lowWidth / 2, moonY = lowHeight * 0.4;
+  for (let ring = 16; ring >= 0; ring--) { // 단계별로 번지는 붉은 빛
+    g.fillStyle = 'rgba(205, 28, 40, 0.05)';
+    g.beginPath(); g.arc(moonX, moonY, 40 + ring * 8, 0, Math.PI * 2); g.fill();
+  }
+  g.fillStyle = '#b01a26';
+  g.beginPath(); g.arc(moonX, moonY, 46, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#d23a3c';
+  g.beginPath(); g.arc(moonX - 4, moonY - 4, 42, Math.PI * 0.95, Math.PI * 1.75); g.lineWidth = 3; g.strokeStyle = '#d23a3c'; g.stroke();
+  for (let i = 0; i < 9; i++) { // 달의 분화구
+    g.fillStyle = random() < 0.5 ? '#8c0f1c' : '#9c1522';
+    g.beginPath(); g.arc(moonX + (random() - 0.5) * 66, moonY + (random() - 0.5) * 66, 2 + random() * 6, 0, Math.PI * 2); g.fill();
+  }
+  // 멀리 보이는 무너진 성과 첨탑 실루엣
+  g.fillStyle = '#0a0206';
+  let x = 0;
+  while (x < lowWidth) {
+    const width = 8 + Math.floor(random() * 18), height = 14 + Math.floor(random() * 30);
+    g.fillRect(x, lowHeight - height, width, height);
+    if (random() < 0.5) { // 뾰족한 지붕
+      g.beginPath(); g.moveTo(x, lowHeight - height); g.lineTo(x + width / 2, lowHeight - height - 8 - random() * 12); g.lineTo(x + width, lowHeight - height); g.fill();
+    } else { // 부서진 톱니 성벽
+      for (let k = 0; k < width; k += 4) g.fillRect(x + k, lowHeight - height - 2, 2, 2);
+    }
+    x += width + Math.floor(random() * 4);
+  }
+  [[lowWidth * 0.22, 100], [lowWidth * 0.78, 90]].forEach(([spireX, spireHeight]) => { // 높은 첨탑
+    g.beginPath(); g.moveTo(spireX - 7, lowHeight); g.lineTo(spireX - 5, lowHeight - spireHeight); g.lineTo(spireX, lowHeight - spireHeight - 28);
+    g.lineTo(spireX + 5, lowHeight - spireHeight); g.lineTo(spireX + 7, lowHeight); g.fill();
+  });
+  g.fillStyle = '#5a0d16'; // 창문 불빛
+  for (let i = 0; i < 40; i++) g.fillRect(Math.floor(random() * lowWidth), lowHeight - 8 - Math.floor(random() * 40), 1, 2);
+  return backdrop;
 }
-const menuView = findMenuView();
+const titleBackdropCanvas = createTitleBackdrop();
 
-function drawMenuBackground() {
-  const viewX = Math.round(clamp(menuView.x, 0, WORLD_WIDTH - CANVAS_WIDTH));
-  const viewY = Math.round(clamp(menuView.y, 0, WORLD_HEIGHT - CANVAS_HEIGHT));
-  ctx.save();
-  ctx.translate(-viewX, -viewY);
-  drawGround(viewX, viewY);
-  collectVisibleProps(viewX, viewY).sort((a, b) => a.y - b.y).forEach(drawProp);
-  ctx.restore();
-  drawAtmosphere(CANVAS_WIDTH / 2, 280);
-  ctx.fillStyle = 'rgba(5, 6, 16, 0.4)';
+// 스프라이트 위에 색을 덮어 어둡고 붉은 실루엣으로 만든다
+function createTintedSprite(sprite, tintColor) {
+  const tinted = document.createElement('canvas');
+  tinted.width = sprite.width;
+  tinted.height = sprite.height;
+  const tintedCtx = tinted.getContext('2d');
+  tintedCtx.drawImage(sprite, 0, 0);
+  tintedCtx.globalCompositeOperation = 'source-atop';
+  tintedCtx.fillStyle = tintColor;
+  tintedCtx.fillRect(0, 0, sprite.width, sprite.height);
+  return tinted;
+}
+const titleKnightSprite = createTintedSprite(ENEMY_TYPES.knight.frames[0], 'rgba(130, 8, 26, 0.6)');
+const titleBossSprite = createTintedSprite(bossSprite, 'rgba(130, 8, 26, 0.58)');
+const titleBatSilhouettes = ENEMY_TYPES.bat.frames.map((frame) => createTintedSprite(frame, 'rgba(6, 2, 8, 0.94)'));
+
+// 세로 그라데이션을 입힌 글자 (금속 느낌의 제목용). 외곽선은 따로 겹쳐 그린다.
+const gradientTextCache = new Map();
+function drawGradientText(text, x, y, size, gradientStops, outlineColor) {
+  const shown = tr(text);
+  const key = `${shown}|${size}|${gradientStops.join(',')}|${outlineColor}`;
+  let entry = gradientTextCache.get(key);
+  if (!entry) {
+    const outline = getTextSprite(shown, size, outlineColor, outlineColor);
+    const fill = getTextSprite(shown, size, '#ffffff', null);
+    const filled = document.createElement('canvas');
+    filled.width = fill.width;
+    filled.height = fill.height;
+    const filledCtx = filled.getContext('2d');
+    filledCtx.drawImage(fill.canvas, 0, 0);
+    filledCtx.globalCompositeOperation = 'source-in';
+    const gradient = filledCtx.createLinearGradient(0, 0, 0, fill.height);
+    gradientStops.forEach((color, index) => gradient.addColorStop(index / (gradientStops.length - 1), color));
+    filledCtx.fillStyle = gradient;
+    filledCtx.fillRect(0, 0, fill.width, fill.height);
+    entry = { outline, filled, width: fill.width, height: fill.height };
+    gradientTextCache.set(key, entry);
+  }
+  const drawX = Math.round(x - entry.width / 2), drawY = Math.round(y - entry.height / 2);
+  ctx.drawImage(entry.outline.canvas, drawX, drawY + 5); // 아래로 밀린 깊은 그림자
+  ctx.drawImage(entry.outline.canvas, drawX, drawY);
+  ctx.drawImage(entry.filled, drawX, drawY);
+}
+
+// 금색 이중 테두리와 네 모서리 장식
+function drawOrnateFrame() {
+  const margin = 12;
+  ctx.strokeStyle = '#a8843c';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(margin, margin, CANVAS_WIDTH - margin * 2, CANVAS_HEIGHT - margin * 2);
+  ctx.strokeStyle = '#5a4824';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(margin + 7.5, margin + 7.5, CANVAS_WIDTH - margin * 2 - 15, CANVAS_HEIGHT - margin * 2 - 15);
+  ctx.fillStyle = '#d9b25a';
+  [[margin, margin, 1, 1], [CANVAS_WIDTH - margin, margin, -1, 1], [margin, CANVAS_HEIGHT - margin, 1, -1], [CANVAS_WIDTH - margin, CANVAS_HEIGHT - margin, -1, -1]]
+    .forEach(([cornerX, cornerY, dirX, dirY]) => {
+      ctx.fillRect(cornerX - (dirX < 0 ? 40 : 0), cornerY - (dirY < 0 ? 4 : 0) + (dirY < 0 ? 2 : -2), 40, 4); // 가로 막대
+      ctx.fillRect(cornerX - (dirX < 0 ? 4 : 0) + (dirX < 0 ? 2 : -2), cornerY - (dirY < 0 ? 40 : 0), 4, 40); // 세로 막대
+      ctx.save();
+      ctx.translate(cornerX + dirX * 14, cornerY + dirY * 14);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.fillStyle = '#16060b';
+      ctx.fillRect(-2, -2, 4, 4);
+      ctx.restore();
+      ctx.fillStyle = '#d9b25a';
+    });
+}
+
+// 배경(달, 폐허) + 좌우의 거대한 실루엣 + 떠오르는 불씨 + 날아다니는 박쥐
+function drawTitleBackdrop() {
+  const clock = performance.now() / 1000;
+  ctx.drawImage(titleBackdropCanvas, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  const moonX = CANVAS_WIDTH / 2, moonY = CANVAS_HEIGHT * 0.4;
+  const glow = ctx.createRadialGradient(moonX, moonY, 60, moonX, moonY, 560);
+  glow.addColorStop(0, `rgba(255, 60, 60, ${0.16 + Math.sin(clock * 1.4) * 0.05})`);
+  glow.addColorStop(1, 'rgba(255, 60, 60, 0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // 왼쪽: 타락한 기사, 오른쪽: 슬라임 킹이 달빛 속에 어슴푸레 서 있다
+  const knightScale = 5, bossScale = 3;
+  ctx.drawImage(titleKnightSprite, Math.round(30 + Math.sin(clock * 0.7) * 4), Math.round(CANVAS_HEIGHT - titleKnightSprite.height * knightScale + 60),
+    titleKnightSprite.width * knightScale, titleKnightSprite.height * knightScale);
+  ctx.drawImage(titleBossSprite, Math.round(CANVAS_WIDTH - titleBossSprite.width * bossScale - 20), Math.round(CANVAS_HEIGHT * 0.26 + Math.sin(clock * 1.1) * 8),
+    titleBossSprite.width * bossScale, titleBossSprite.height * bossScale);
+
+  for (let i = 0; i < 3; i++) { // 달 앞을 가로지르는 박쥐 실루엣
+    const batX = ((clock * (46 + i * 14) + i * 460) % (CANVAS_WIDTH + 200)) - 100;
+    const batY = 120 + i * 70 + Math.sin(clock * 2 + i) * 18;
+    const frame = titleBatSilhouettes[Math.floor(clock * 8 + i) % 2];
+    ctx.drawImage(frame, Math.round(batX), Math.round(batY), frame.width * 1.5, frame.height * 1.5);
+  }
+  for (let i = 0; i < 60; i++) { // 붉은 불씨가 피어오른다
+    const emberX = (tileHash(i, 1, 51) * CANVAS_WIDTH + Math.sin(clock + i) * 14) % CANVAS_WIDTH;
+    const emberY = (((tileHash(i, 2, 51) * CANVAS_HEIGHT - clock * (14 + tileHash(i, 3, 51) * 22)) % CANVAS_HEIGHT) + CANVAS_HEIGHT) % CANVAS_HEIGHT;
+    ctx.globalAlpha = 0.25 + 0.4 * Math.abs(Math.sin(clock * 1.5 + i));
+    ctx.fillStyle = i % 3 === 0 ? '#ffb347' : '#ff4a3a';
+    ctx.fillRect(Math.round(emberX), Math.round(emberY), 3, 3);
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawTitleScreen() {
-  drawMenuBackground();
-  ctx.save();
-  ctx.translate(0, UI_OFFSET_Y);
-  // 로고: 굵은 도트 글씨 + 아래로 밀린 그림자
-  drawText('PIXEL', CANVAS_WIDTH / 2 + 4, 104, 70, '#07050a', 'center', 'middle', '#07050a');
-  drawText('PIXEL', CANVAS_WIDTH / 2, 100, 70, '#d8c48a', 'center', 'middle', '#1a1008');
-  drawText('SURVIVAL', CANVAS_WIDTH / 2 + 4, 184, 70, '#07050a', 'center', 'middle', '#07050a');
-  drawText('SURVIVAL', CANVAS_WIDTH / 2, 180, 70, '#b84a3a', 'center', 'middle', '#14080a');
-  drawText(`시대 ${currentEra.id} · ${currentEra.name}편 (${currentEra.englishName})`, CANVAS_WIDTH / 2, 240, 16, '#d8c48a', 'center');
-
-  // 아바타 미리보기 (3배 확대) + 슬라임
   const clock = performance.now() / 1000;
-  const previewSprite = playerFrames[0];
-  const previewWidth = previewSprite.width * 2, previewHeight = previewSprite.height * 2;
-  ctx.drawImage(previewSprite, Math.round(CANVAS_WIDTH / 2 - 90 - previewWidth / 2),
-                Math.round(332 - previewHeight / 2 + getWalkOffset(clock * 6) * 2), previewWidth, previewHeight);
-  drawSprite(slimeSprite, CANVAS_WIDTH / 2 + 100, 365 + getWalkOffset(clock * 6 + 1));
-  drawRotatedSprite(bulletSprite, CANVAS_WIDTH / 2 + 10, 322, 0);
+  drawTitleBackdrop();
 
-  drawText(`C 눌러서 복장 변경  [${AVATAR_PRESETS[avatarIndex].name}]`, CANVAS_WIDTH / 2, 432, 15, '#b8b4a8', 'center');
+  // 가운데: 소총을 든 주인공 (3배 확대, 숨 쉬듯 위아래로 움직임)
+  const heroScale = 3;
+  const heroSprite = playerFrames[0];
+  const heroWidth = heroSprite.width * heroScale, heroHeight = heroSprite.height * heroScale;
+  const heroX = Math.round(CANVAS_WIDTH / 2 - heroWidth / 2), heroY = Math.round(CANVAS_HEIGHT - heroHeight - 58 + Math.sin(clock * 2) * 3);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.beginPath(); ctx.ellipse(CANVAS_WIDTH / 2, heroY + heroHeight - 6, 70, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(heroSprite, heroX, heroY, heroWidth, heroHeight);
+  ctx.save();
+  ctx.translate(CANVAS_WIDTH / 2 + 14, heroY + heroHeight * 0.62);
+  ctx.rotate(-0.42);
+  ctx.drawImage(rifleSprite, -RIFLE_PIVOT_X * heroScale, -RIFLE_PIVOT_Y * heroScale, rifleSprite.width * heroScale, rifleSprite.height * heroScale);
+  ctx.restore();
+
+  // 제목: 금속 느낌의 금색 글자 (작은 글자 위에 큰 글자)
+  drawGradientText('PIXEL', CANVAS_WIDTH / 2, 84, 46, ['#fff3c0', '#e8c25c', '#a8741c'], '#2a0408');
+  drawGradientText('SURVIVAL', CANVAS_WIDTH / 2, 160, 98, ['#fff3c0', '#f0c860', '#d9a23a', '#8a5a14'], '#2a0408');
+  drawText(`시대 ${currentEra.id} · ${currentEra.name}편 (${currentEra.englishName})`, CANVAS_WIDTH / 2, 228, 16, '#d8c48a', 'center');
 
   if (Math.floor(clock * 2) % 2 === 0) {
-    drawText('PRESS SPACE TO START', CANVAS_WIDTH / 2, 476, 28, '#ffffff', 'center');
+    drawText('PRESS SPACE TO START', CANVAS_WIDTH / 2, CANVAS_HEIGHT - 30, 22, '#ffffff', 'center');
   }
-  drawText('BGM  Beneath the Fallen Spires', CANVAS_WIDTH / 2, 566, 12, '#6f6a60', 'center');
-  drawText('WASD / 방향키 이동 · 공격은 알아서 나간다 · M 소리', CANVAS_WIDTH / 2, 540, 14, '#8a8678', 'center');
-  ctx.restore();
+  drawText(`C 눌러서 복장 변경  [${AVATAR_PRESETS[avatarIndex].name}]`, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 64, 14, '#c8b890', 'center');
+  drawText('WASD / 방향키 이동 · 공격은 알아서 나간다 · M 소리', CANVAS_WIDTH / 2, 262, 14, '#a89a7a', 'center');
+  // 언어 안내와 BGM 표기
+  drawText(settings.language === 'ko' ? 'L   [한국어]  English' : 'L   한국어  [English]', 44, CANVAS_HEIGHT - 30, 14, '#e6c35a');
+  drawText('BGM  Beneath the Fallen Spires', CANVAS_WIDTH - 44, CANVAS_HEIGHT - 30, 12, '#8a7a68', 'right');
+  drawOrnateFrame();
 }
 
+
 function drawStoryScreen() {
-  drawMenuBackground();
-  ctx.save();
-  ctx.translate(0, UI_OFFSET_Y);
-  drawText(`시대 ${currentEra.id} · ${currentEra.name}`, CANVAS_WIDTH / 2, 110, 28, '#d8c48a', 'center');
+  drawTitleBackdrop();
+  ctx.fillStyle = 'rgba(8, 2, 6, 0.55)';
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  const panelWidth = 780, panelHeight = 400;
+  const panelX = CANVAS_WIDTH / 2 - panelWidth / 2, panelY = CANVAS_HEIGHT / 2 - panelHeight / 2;
+  drawPanel(panelX, panelY, panelWidth, panelHeight, '#1a0a10', '#a8843c');
+  drawGradientText(`시대 ${currentEra.id} · ${currentEra.name}`, CANVAS_WIDTH / 2, panelY + 56, 36, ['#fff3c0', '#e8c25c', '#a8741c'], '#2a0408');
+  ctx.fillStyle = '#6a5224';
+  ctx.fillRect(CANVAS_WIDTH / 2 - 160, panelY + 92, 320, 2);
 
   let remainingChars = Math.floor(storyCharCount);
-  currentEra.storyLines.forEach((line, index) => {
+  currentEra.storyLines.forEach((rawLine, index) => {
+    const line = tr(rawLine);
     const visibleText = line.slice(0, Math.max(0, remainingChars));
     remainingChars -= line.length + 1;
-    if (visibleText.length > 0) drawText(visibleText, CANVAS_WIDTH / 2, 220 + index * 56, 18, '#ffffff', 'center');
+    if (visibleText.length > 0) drawText(visibleText, CANVAS_WIDTH / 2, panelY + 140 + index * 48, 18, '#f2ead8', 'center');
   });
 
   if (storyCharCount >= getStoryTotalLength()) {
-    if (Math.floor(performance.now() / 500) % 2 === 0) drawText('SPACE 눌러서 출발', CANVAS_WIDTH / 2, 500, 22, '#ffb627', 'center');
+    if (Math.floor(performance.now() / 500) % 2 === 0) drawText('SPACE 눌러서 출발', CANVAS_WIDTH / 2, panelY + panelHeight - 36, 22, '#e6c35a', 'center');
   } else {
-    drawText('SPACE 건너뛰기', CANVAS_WIDTH / 2, 560, 13, '#8a8678', 'center');
+    drawText('SPACE 건너뛰기', CANVAS_WIDTH / 2, panelY + panelHeight - 30, 13, '#8a7a68', 'center');
   }
-  ctx.restore();
+  drawOrnateFrame();
 }
 
 function render() {
